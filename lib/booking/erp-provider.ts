@@ -21,15 +21,56 @@ type ErpAppointment = { id: string; date: string; time_start: string; time_end: 
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-/** El horario sale de site.ts: la app no guarda horario de apertura. */
-const hours: OpeningHoursRow[] = site.openingHours.flatMap((row) =>
-  row.days.map((day) => ({
-    weekday: WEEKDAYS.indexOf(day),
-    opensAt: row.opens,
-    closesAt: row.closes,
-    slotMinutes: site.booking.slotMinutes,
-  })),
-);
+/**
+ * Lee el horario desde optica_settings del ERP.
+ * El ERP usa getDay() (0=dom, 1=lun…6=sab).
+ * OpeningHoursRow usa (0=lun…6=dom), igual que WEEKDAYS.
+ * Conversión: erpDay 0(dom)→6, erpDay N→N-1.
+ */
+async function getHoursFromErp(): Promise<OpeningHoursRow[]> {
+  try {
+    const { data } = await erpDb()
+      .from("optica_settings")
+      .select("schedule")
+      .limit(1)
+      .single();
+
+    const sched = data?.schedule;
+    if (!sched?.days) return getFallbackHours();
+
+    const rows: OpeningHoursRow[] = [];
+    const slotMinutes: number = sched.slot_interval ?? site.booking.slotMinutes;
+
+    for (const [erpDayStr, dayConf] of Object.entries(sched.days) as [string, any][]) {
+      if (!dayConf?.active) continue;
+      const erpDay = parseInt(erpDayStr, 10);
+      // Convertir: ERP 0(dom)→6, ERP 1(lun)→0, ERP 2(mar)→1 …
+      const weekday = erpDay === 0 ? 6 : erpDay - 1;
+
+      if (dayConf.open && dayConf.close) {
+        rows.push({ weekday, opensAt: dayConf.open, closesAt: dayConf.close, slotMinutes });
+      }
+      if (dayConf.open2 && dayConf.close2) {
+        rows.push({ weekday, opensAt: dayConf.open2, closesAt: dayConf.close2, slotMinutes });
+      }
+    }
+    return rows.length > 0 ? rows : getFallbackHours();
+  } catch {
+    return getFallbackHours();
+  }
+}
+
+/** Fallback: horario de site.ts si el ERP no responde o no tiene config. */
+function getFallbackHours(): OpeningHoursRow[] {
+  return site.openingHours.flatMap((row) =>
+    row.days.map((day) => ({
+      weekday: WEEKDAYS.indexOf(day),
+      opensAt: row.opens,
+      closesAt: row.closes,
+      slotMinutes: site.booking.slotMinutes,
+    })),
+  );
+}
 
 /** Motivo de la web → tipo de cita de la app. */
 const TYPES: Record<string, string> = {
@@ -92,7 +133,7 @@ const findPatient = (email: string, phone: string) => findPatientStrict(email, p
 export const erpProvider: BookingProvider = {
   async getAvailableSlots(date) {
     if (await isBlockedDay(date)) return [];
-    const busy = await dayAppointments(date);
+    const [busy, hours] = await Promise.all([dayAppointments(date), getHoursFromErp()]);
     return freeSlots({
       date,
       hours,
