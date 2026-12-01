@@ -15,6 +15,7 @@ export function GET() {
     `- Horario de la tienda: ${site.hoursLabel}`,
     `- Consulta del óptico-optometrista: ${site.bookingLabel}`,
     ...(isTbc(phone) ? [] : [`- Teléfono: ${phone}`]),
+    ...(isTbc(site.contact.whatsapp) ? [] : [`- WhatsApp: ${site.contact.whatsapp} (${site.contact.whatsappLabel})`]),
     ...(isTbc(email) ? [] : [`- Email: ${email}`]),
     `- Reservar cita: ${link("/#reservar")}`,
     "",

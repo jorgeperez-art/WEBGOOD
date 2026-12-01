@@ -54,9 +54,12 @@ export function Visit() {
               <dt className="text-xs font-medium uppercase tracking-[0.16em]">{label}</dt>
               <dd className="text-sm">
                 {label === "WhatsApp" && whatsappUrl() ? (
-                  <a href={whatsappUrl()!} target="_blank" rel="noopener" className="underline underline-offset-4">
-                    {value}
-                  </a>
+                  <>
+                    <a href={whatsappUrl()!} target="_blank" rel="noopener" className="underline underline-offset-4">
+                      {value}
+                    </a>
+                    <span className="mt-1 block text-acero">{site.contact.whatsappLabel}</span>
+                  </>
                 ) : (
                   <Tbc value={value} />
                 )}

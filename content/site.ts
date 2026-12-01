@@ -50,7 +50,9 @@ export const site = {
     },
     geo: null as null | { lat: number; lng: number },
     phone: "922 31 41 85",
-    whatsapp: tbc("WhatsApp"),
+    /** Confirmado por Jorge (1-12-2026): móvil de la óptica, también atiende por WhatsApp. */
+    whatsapp: "649 27 17 44",
+    whatsappLabel: "Escríbenos también por WhatsApp: te atendemos por este canal.",
     email: "hola@goodview.es",
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calle+Blanco+1,+38400+Puerto+de+la+Cruz" as string | null,
     social: [] as { network: string; url: string }[],
