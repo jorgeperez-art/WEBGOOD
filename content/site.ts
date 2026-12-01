@@ -12,8 +12,9 @@ export const tbc = (label: string) => `[${label} ${TBC_SUFFIX}]`;
 export const isTbc = (value: string | null | undefined): boolean =>
   value == null || value.endsWith(`${TBC_SUFFIX}]`);
 
-export type NavItem = { id: SectionId; label: string };
-export type SectionId = "inicio" | "marcas" | "servicios" | "reservar" | "visitanos";
+/** Un enlace del menú: una sección de la portada, o una página propia si lleva href. */
+export type NavItem = { id: SectionId; label: string; href?: string };
+export type SectionId = "inicio" | "marcas" | "novedades" | "servicios" | "reservar" | "visitanos";
 
 export const site = {
   brand: {
@@ -185,6 +186,7 @@ export const site = {
   },
   nav: [
     { id: "marcas", label: "Marcas" },
+    { id: "novedades", label: "Novedades", href: "/novedades" },
     { id: "servicios", label: "Servicios" },
     { id: "reservar", label: "Reservar cita" },
     { id: "visitanos", label: "Visítanos" },

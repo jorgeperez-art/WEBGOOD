@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { site } from "@/content/site";
 import { useActiveSection } from "@/lib/use-active-section";
 
-const ids = site.nav.map((item) => item.id);
+const ids = site.nav.filter((item) => !item.href).map((item) => item.id);
 
 /** Barra de navegación fija abajo, solo en móvil. */
 export function MobileNav() {
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const active = useActiveSection(ids);
 
   return (
@@ -17,16 +18,16 @@ export function MobileNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-papel pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid h-[var(--mobile-nav-h)] grid-cols-4">
+      <ul className="grid h-[var(--mobile-nav-h)] grid-cols-5">
         {site.nav.map((item) => {
-          const current = isHome && active === item.id;
+          const current = item.href ? pathname.startsWith(item.href) : isHome && active === item.id;
           const isBooking = item.id === "reservar";
           return (
             <li key={item.id} className="flex">
               <Link
-                href={`/#${item.id}`}
-                aria-current={current ? "location" : undefined}
-                className={`flex flex-1 flex-col items-center justify-center gap-1.5 text-center text-[0.625rem] font-medium uppercase leading-tight tracking-[0.12em] ${
+                href={item.href ?? `/#${item.id}`}
+                aria-current={current ? (item.href ? "page" : "location") : undefined}
+                className={`flex flex-1 flex-col items-center justify-center gap-1.5 text-center text-[0.5625rem] font-medium uppercase leading-tight tracking-[0.08em] ${
                   isBooking ? "text-cobre" : "text-tinta"
                 }`}
               >
