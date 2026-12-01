@@ -191,6 +191,7 @@ export const site = {
   ] satisfies NavItem[],
   /** Enlaces del pie a las páginas de contenido. */
   footerLinks: [
+    { href: "/novedades", label: "Novedades" },
     { href: "/consejos", label: "Consejos" },
     { href: "/test-fatiga-visual", label: "Test de fatiga visual" },
   ],

@@ -1,12 +1,12 @@
 import { isTbc, site } from "@/content/site";
 
-/** Enlace wa.me del WhatsApp de site.ts, o null mientras siga por confirmar. */
-export function whatsappUrl(): string | null {
+/** Enlace wa.me del WhatsApp de site.ts (con el mensaje ya escrito), o null mientras siga por confirmar. */
+export function whatsappUrl(message?: string): string | null {
   const number = site.contact.whatsapp;
   if (isTbc(number)) return null;
   let digits = number.replace(/\D/g, "");
   if (digits.length === 9) digits = `34${digits}`; // número español sin prefijo
-  const text = encodeURIComponent(`Hola, os escribo desde la web de ${site.brand.name}.`);
+  const text = encodeURIComponent(message ?? `Hola, os escribo desde la web de ${site.brand.name}.`);
   return `https://wa.me/${digits}?text=${text}`;
 }
 
