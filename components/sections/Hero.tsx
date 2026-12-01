@@ -48,8 +48,8 @@ export function Hero() {
         <div className="mx-auto grid max-w-7xl gap-4 px-5 py-6 text-sm sm:grid-cols-3 md:px-8">
           {[
             ["Ubicación", `${site.contact.address.street} · ${site.contact.address.city}`],
-            ["Horario", site.hoursLabel],
-            ["Citas", site.bookingLabel],
+            ["Horario de la tienda", site.hoursLabel],
+            ["Consulta del óptico-optometrista", site.bookingLabel],
           ].map(([label, value]) => (
             <div key={label} className="flex flex-wrap gap-x-3">
               <dt className="text-xs font-medium uppercase tracking-[0.16em] text-tinta">{label}</dt>

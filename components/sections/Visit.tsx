@@ -8,7 +8,8 @@ export function Visit() {
   const { address, phone, whatsapp, email, mapsUrl } = site.contact;
   const rows: [string, string][] = [
     ["Dirección", `${address.street}, ${address.postalCode} ${address.city}`],
-    ["Horario", site.hoursLabel],
+    ["Horario de la tienda", site.hoursLabel],
+    ["Consulta del óptico-optometrista", site.bookingLabel],
     ["Teléfono", phone],
     ["WhatsApp", whatsapp],
     ["Email", email],
