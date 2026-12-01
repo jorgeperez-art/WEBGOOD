@@ -74,7 +74,11 @@ export async function GET(request: Request) {
     const tablas = new URL(request.url).searchParams.has("tablas")
       ? await (await import("@/lib/booking/erp-provider")).erpTables()
       : undefined;
-    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, guardar, reservasWeb, tablas, prueba: { dia: date, horasLibres: slots.length } });
+    // De dónde sale el horario de reserva: la agenda de la app ("erp") o site.ts ("site").
+    const horario = process.env.ERP_SUPABASE_URL
+      ? await (await import("@/lib/booking/erp-provider")).erpHours()
+      : undefined;
+    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, guardar, reservasWeb, tablas, horario, prueba: { dia: date, horasLibres: slots.length } });
   } catch (error) {
     const e = error as { name?: string; message?: string; code?: string; hint?: string };
     return NextResponse.json(

@@ -9,6 +9,8 @@ import type { AppointmentInput, Slot } from "./types";
  */
 export interface BookingProvider {
   getAvailableSlots(date: string): Promise<Slot[]>;
+  /** Días de la semana con horario (0 = lunes). Si falta, se usan los de site.ts. */
+  getOpenWeekdays?(): Promise<number[]>;
   /** Lanza SlotTakenError si la franja se ha ocupado mientras tanto. */
   createAppointment(input: AppointmentInput): Promise<{ id: string }>;
 }
