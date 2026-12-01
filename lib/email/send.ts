@@ -35,7 +35,10 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
   const { street, postalCode, city } = site.contact.address;
   const direccion = `${street}, ${postalCode} ${city}`;
 
-  const tasks = [
+  // Sin email del cliente (es opcional) solo se avisa a la óptica.
+  const tasks: ReturnType<typeof resend.emails.send>[] = [];
+  if (appt.email) {
+    tasks.push(
     resend.emails.send({
       from,
       to: appt.email,
@@ -51,23 +54,25 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
         site.contact.phone,
       ].join("\n"),
     }),
-  ];
+    );
+  }
 
   if (!isTbc(notifyTo)) {
     tasks.push(
       resend.emails.send({
         from,
         to: notifyTo,
-        replyTo: appt.email,
+        ...(appt.email ? { replyTo: appt.email } : {}),
         subject: `Nueva cita: ${fecha} · ${appt.name}`,
         html: `<p><b>${escape(appt.name)}</b> ha pedido cita para el <b>${escape(fecha)}</b>.</p>
-<ul><li>Motivo: ${escape(appt.reason)}</li><li>Teléfono: ${escape(appt.phone)}</li><li>Email: ${escape(appt.email)}</li>
+<ul><li>Motivo: ${escape(appt.reason)}</li><li>Teléfono: ${escape(appt.phone || "—")}</li><li>Email: ${escape(appt.email || "—")}</li>
 <li>Comentario: ${escape(appt.notes ?? "")}</li></ul>`,
       }),
     );
   }
 
-  const [toClient, ...rest] = await Promise.allSettled(tasks);
-  for (const r of [toClient, ...rest]) if (r.status === "rejected") console.error("[email]", r.reason);
-  return toClient.status === "fulfilled" && !toClient.value.error;
+  const results = await Promise.allSettled(tasks);
+  for (const r of results) if (r.status === "rejected") console.error("[email]", r.reason);
+  const toClient = appt.email ? results[0] : undefined;
+  return toClient?.status === "fulfilled" && !toClient.value.error;
 }

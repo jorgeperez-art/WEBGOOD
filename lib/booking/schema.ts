@@ -11,14 +11,22 @@ export const appointmentSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^\+?[\d\s-]{6,20}$/, "Escribe un teléfono válido"),
-    email: z.email("Escribe un email válido").max(200),
+      .regex(/^\+?[\d\s-]{6,20}$/, "Escribe un teléfono válido")
+      .or(z.literal(""))
+      .optional()
+      .default(""),
+    // Basta con uno de los dos: teléfono o email.
+    email: z.email("Escribe un email válido").max(200).or(z.literal("")).optional().default(""),
     notes: z.string().trim().max(1000, "Máximo 1000 caracteres").optional().default(""),
     consent: z.literal("on", { message: "Necesitamos tu consentimiento para gestionar la cita" }),
   })
   .refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
     path: ["startsAt"],
     message: "Elige un día y una hora",
+  })
+  .refine((v) => Boolean(v.phone || v.email), {
+    path: ["phone"],
+    message: "Escribe un teléfono o un email para poder avisarte",
   });
 
 export type AppointmentForm = z.infer<typeof appointmentSchema>;
