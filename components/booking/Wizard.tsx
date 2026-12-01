@@ -1,14 +1,14 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createAppointmentAction, getSlotsAction, type BookingState } from "@/app/actions/booking";
+import { createAppointmentAction, getOpenWeekdaysAction, getSlotsAction, type BookingState } from "@/app/actions/booking";
 import { isTbc, site } from "@/content/site";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
 
 const STEPS = ["Motivo", "Día y hora", "Tus datos", "Confirmación"] as const;
 const dayIndex: Record<string, number> = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
-const openWeekdays = new Set(site.openingHours.flatMap((h) => h.days.map((d) => dayIndex[d])));
+const siteWeekdays = new Set(site.openingHours.flatMap((h) => h.days.map((d) => dayIndex[d])));
 
 const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { timeZone: TIME_ZONE, ...opts });
 const dayLabel = fmt({ weekday: "short", day: "numeric", month: "short" });
@@ -33,14 +33,20 @@ export function Wizard() {
   // Días abiertos dentro del margen de reserva, en hora de Canarias. Se calculan al pasar
   // al paso 2 (no al renderizar), para no fijar "hoy" en la página prerenderizada.
   const [days, setDays] = useState<string[]>([]);
+  const [loadingDays, startLoadingDays] = useTransition();
   const goToDays = () => {
-    const now = new Date();
-    setDays(
-      Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i)).filter((d) =>
-        openWeekdays.has(weekdayOf(d)),
-      ),
-    );
     setStep(1);
+    startLoadingDays(async () => {
+      // Los días con horario salen de la agenda; si no responde, los de site.ts.
+      const fromAgenda = await getOpenWeekdaysAction();
+      const open = fromAgenda ? new Set(fromAgenda) : siteWeekdays;
+      const now = new Date();
+      setDays(
+        Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i)).filter((d) =>
+          open.has(weekdayOf(d)),
+        ),
+      );
+    });
   };
 
   const loadSlots = (d: string) => {
@@ -129,7 +135,13 @@ export function Wizard() {
           </div>
 
           <div className="mt-6 min-h-24" aria-live="polite">
-            {!date && <p className="text-sm text-acero">Elige un día para ver las horas libres.</p>}
+            {!date && loadingDays && <p className="text-sm text-acero">Buscando días disponibles…</p>}
+            {!date && !loadingDays && days.length === 0 && (
+              <p className="text-sm text-acero">Ahora mismo no hay días con cita online. Llámanos y te buscamos hueco.</p>
+            )}
+            {!date && !loadingDays && days.length > 0 && (
+              <p className="text-sm text-acero">Elige un día para ver las horas libres.</p>
+            )}
             {date && loadingSlots && <p className="text-sm text-acero">Buscando horas libres…</p>}
             {date && !loadingSlots && slotsError && <p className="text-sm text-cobre">{slotsError}</p>}
             {date && !loadingSlots && slots?.length === 0 && !slotsError && (

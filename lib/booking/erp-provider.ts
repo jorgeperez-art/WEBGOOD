@@ -22,55 +22,65 @@ type ErpAppointment = { id: string; date: string; time_start: string; time_end: 
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-/**
- * Lee el horario desde optica_settings del ERP.
- * El ERP usa getDay() (0=dom, 1=lun…6=sab).
- * OpeningHoursRow usa (0=lun…6=dom), igual que WEEKDAYS.
- * Conversión: erpDay 0(dom)→6, erpDay N→N-1.
- */
-async function getHoursFromErp(): Promise<OpeningHoursRow[]> {
-  try {
-    const { data } = await erpDb()
-      .from("optica_settings")
-      .select("schedule")
-      .limit(1)
-      .single();
+/** Horario de reserva por defecto (site.ts), si la app no tiene uno guardado. */
+const fallbackHours: OpeningHoursRow[] = site.openingHours.flatMap((row) =>
+  row.days.map((day) => ({
+    weekday: WEEKDAYS.indexOf(day),
+    opensAt: row.opens,
+    closesAt: row.closes,
+    slotMinutes: site.booking.slotMinutes,
+  })),
+);
 
-    const sched = data?.schedule;
-    if (!sched?.days) return getFallbackHours();
-
-    const rows: OpeningHoursRow[] = [];
-    const slotMinutes: number = sched.slot_interval ?? site.booking.slotMinutes;
-
-    for (const [erpDayStr, dayConf] of Object.entries(sched.days) as [string, any][]) {
-      if (!dayConf?.active) continue;
-      const erpDay = parseInt(erpDayStr, 10);
-      // Convertir: ERP 0(dom)→6, ERP 1(lun)→0, ERP 2(mar)→1 …
-      const weekday = erpDay === 0 ? 6 : erpDay - 1;
-
-      if (dayConf.open && dayConf.close) {
-        rows.push({ weekday, opensAt: dayConf.open, closesAt: dayConf.close, slotMinutes });
-      }
-      if (dayConf.open2 && dayConf.close2) {
-        rows.push({ weekday, opensAt: dayConf.open2, closesAt: dayConf.close2, slotMinutes });
-      }
-    }
-    return rows.length > 0 ? rows : getFallbackHours();
-  } catch {
-    return getFallbackHours();
-  }
+/** "9:30" o "09:30:00" → "09:30"; cualquier otra cosa → null. */
+function hhmm(value: unknown): string | null {
+  const m = typeof value === "string" ? value.trim().match(/^(\d{1,2}):(\d{2})/) : null;
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
 }
 
-/** Fallback: horario de site.ts si el ERP no responde o no tiene config. */
-function getFallbackHours(): OpeningHoursRow[] {
-  return site.openingHours.flatMap((row) =>
-    row.days.map((day) => ({
-      weekday: WEEKDAYS.indexOf(day),
-      opensAt: row.opens,
-      closesAt: row.closes,
-      slotMinutes: site.booking.slotMinutes,
-    })),
-  );
+type ErpDay = { active?: boolean; open?: string; close?: string; open2?: string; close2?: string };
+
+/**
+ * Pasa el horario de la app (Configuración → Horario de la agenda, columna
+ * `optica_settings.schedule`) al formato de la web. En la app los días van de
+ * "0" = domingo a "6" = sábado, con una franja de mañana y otra opcional de tarde.
+ * Las citas de la web siguen siendo de 30 minutos. Devuelve null si no hay horario.
+ */
+export function erpScheduleToHours(schedule: unknown): OpeningHoursRow[] | null {
+  const days = (schedule as { days?: Record<string, ErpDay> } | null)?.days;
+  if (!days || typeof days !== "object") return null;
+  const rows: OpeningHoursRow[] = [];
+  for (const [key, day] of Object.entries(days)) {
+    const erpWeekday = Number(key);
+    if (!Number.isInteger(erpWeekday) || erpWeekday < 0 || erpWeekday > 6 || !day?.active) continue;
+    for (const [open, close] of [
+      [day.open, day.close],
+      [day.open2, day.close2],
+    ]) {
+      const opensAt = hhmm(open);
+      const closesAt = hhmm(close);
+      if (!opensAt || !closesAt || opensAt >= closesAt) continue;
+      rows.push({ weekday: (erpWeekday + 6) % 7, opensAt, closesAt, slotMinutes: site.booking.slotMinutes });
+    }
+  }
+  return rows;
+}
+
+/**
+ * Horario de la agenda guardado en la app. Si no hay ninguno o no se puede
+ * leer, se usa el de site.ts para no dejar la reserva sin horas.
+ */
+export async function erpHours(): Promise<{ hours: OpeningHoursRow[]; source: "erp" | "site" }> {
+  try {
+    const { data, error } = await erpDb().from("optica_settings").select("schedule").limit(1).maybeSingle();
+    if (error) throw error;
+    const hours = erpScheduleToHours(data?.schedule);
+    if (hours) return { hours, source: "erp" };
+  } catch (error) {
+    console.error("[reservas] horario de la agenda", error);
+  }
+  return { hours: fallbackHours, source: "site" };
 }
 
 /** Motivo de la web → tipo de cita de la app. */
@@ -134,7 +144,7 @@ const findPatient = (email: string, phone: string) => findPatientStrict(email, p
 export const erpProvider: BookingProvider = {
   async getAvailableSlots(date) {
     if (await isBlockedDay(date)) return [];
-    const [busy, hours] = await Promise.all([dayAppointments(date), getHoursFromErp()]);
+    const [{ hours }, busy] = await Promise.all([erpHours(), dayAppointments(date)]);
     return freeSlots({
       date,
       hours,
@@ -145,6 +155,11 @@ export const erpProvider: BookingProvider = {
       now: new Date(),
       minNoticeMinutes: site.booking.minNoticeMinutes,
     });
+  },
+
+  async getOpenWeekdays() {
+    const { hours } = await erpHours();
+    return [...new Set(hours.map((h) => h.weekday))].sort((a, b) => a - b);
   },
 
   async createAppointment(input) {

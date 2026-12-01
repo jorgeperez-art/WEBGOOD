@@ -25,6 +25,17 @@ export async function getSlotsAction(date: string): Promise<SlotsResult> {
   }
 }
 
+/** Días de la semana con horario de reserva (0 = lunes), o null si hay que usar los de site.ts. */
+export async function getOpenWeekdaysAction(): Promise<number[] | null> {
+  try {
+    const provider = await getBookingProvider();
+    return provider.getOpenWeekdays ? await provider.getOpenWeekdays() : null;
+  } catch (error) {
+    console.error("[reservas] días abiertos", error);
+    return null;
+  }
+}
+
 export type BookingState =
   | { status: "idle" }
   | { status: "error"; errors: FieldErrors; values?: Record<string, string> }

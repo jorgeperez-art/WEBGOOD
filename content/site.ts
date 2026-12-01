@@ -50,7 +50,9 @@ export const site = {
     },
     geo: null as null | { lat: number; lng: number },
     phone: "922 31 41 85",
-    whatsapp: tbc("WhatsApp"),
+    /** Confirmado por Jorge (1-12-2026): móvil de la óptica, también atiende por WhatsApp. */
+    whatsapp: "649 27 17 44",
+    whatsappLabel: "Escríbenos también por WhatsApp: te atendemos por este canal.",
     email: "hola@goodview.es",
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calle+Blanco+1,+38400+Puerto+de+la+Cruz" as string | null,
     social: [] as { network: string; url: string }[],
@@ -60,9 +62,13 @@ export const site = {
     { days: ["Mo", "Tu", "We", "Th", "Fr"], opens: "09:30", closes: "20:30" },
     { days: ["Sa"], opens: "10:00", closes: "14:00" },
   ],
-  /** Texto visible del horario. */
-  hoursLabel: "Lunes a viernes, 9:30 a 20:30 · Sábados, 10:00 a 14:00",
-  bookingLabel: tbc("Condiciones de cita"),
+  /**
+   * Texto visible del horario de la tienda. La consulta del óptico va aparte, con
+   * cita previa: sus horas salen de la agenda de la app al reservar.
+   */
+  hoursLabel: "Lunes a viernes 9:30 – 20:30 · Sábados 10:00 – 14:00",
+  /** Texto aprobado por Jorge (1-12-2026) para la consulta del óptico-optometrista. */
+  bookingLabel: "Solo con cita previa. Reserva tu cita online y elige entre las horas disponibles.",
   /** Servicios confirmados, agrupados para la web. Cada grupo tiene su página en /servicios/[slug]. */
   services: [
     {
