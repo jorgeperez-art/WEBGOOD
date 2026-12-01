@@ -78,7 +78,14 @@ export async function GET(request: Request) {
     const horario = process.env.ERP_SUPABASE_URL
       ? await (await import("@/lib/booking/erp-provider")).erpHours()
       : undefined;
-    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, guardar, reservasWeb, tablas, horario, prueba: { dia: date, horasLibres: slots.length } });
+    // Turnos del mes (Configuración → Agenda en la app): null = se usa el horario semanal.
+    const turnos = process.env.ERP_SUPABASE_URL
+      ? await (await import("@/lib/booking/erp-provider"))
+          .erpShifts(canaryDate(new Date()), canaryDate(new Date(), 15))
+          .then((list) => (list ? { porTurnos: true, diasConTurno: [...new Set(list.map((s) => s.date))].length } : { porTurnos: false }))
+          .catch((e: Error) => ({ error: e.message }))
+      : undefined;
+    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, guardar, reservasWeb, tablas, horario, turnos, prueba: { dia: date, horasLibres: slots.length } });
   } catch (error) {
     const e = error as { name?: string; message?: string; code?: string; hint?: string };
     return NextResponse.json(

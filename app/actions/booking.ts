@@ -36,6 +36,18 @@ export async function getOpenWeekdaysAction(): Promise<number[] | null> {
   }
 }
 
+/** Días concretos con citas si la agenda va por turnos (próximos días de reserva), o null. */
+export async function getOpenDatesAction(): Promise<string[] | null> {
+  try {
+    const provider = await getBookingProvider();
+    if (!provider.getOpenDates) return null;
+    return await provider.getOpenDates(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead));
+  } catch (error) {
+    console.error("[reservas] días con turno", error);
+    return null;
+  }
+}
+
 export type BookingState =
   | { status: "idle" }
   | { status: "error"; errors: FieldErrors; values?: Record<string, string> }
