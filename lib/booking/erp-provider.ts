@@ -4,6 +4,7 @@ import { site } from "@/content/site";
 import { freeSlots } from "./slots";
 import { canaryToUtc, wallTime } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
+import { notifyBookingWhatsApp } from "./whatsapp-alert";
 import type { OpeningHoursRow } from "./types";
 
 /**
@@ -182,6 +183,7 @@ export const erpProvider: BookingProvider = {
       await erpDb().from("appointments").delete().eq("id", data.id);
       throw new SlotTakenError();
     }
+    await notifyBookingWhatsApp(data.id);
     return { id: data.id };
   },
 };
