@@ -6,13 +6,14 @@ import { site } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
 import { useActiveSection } from "@/lib/use-active-section";
 
-const ids = site.nav.map((item) => item.id);
+const ids = site.nav.filter((item) => !item.href).map((item) => item.id);
 
 // "El optotipo": cada enlace un punto más pequeño, como las líneas de una carta de agudeza visual.
-const sizes = ["text-[0.875rem]", "text-[0.8125rem]", "text-[0.75rem]", "text-[0.6875rem]"];
+const sizes = ["text-[0.875rem]", "text-[0.84375rem]", "text-[0.8125rem]", "text-[0.75rem]", "text-[0.6875rem]"];
 
 export function Header() {
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const active = useActiveSection(ids);
 
   return (
@@ -23,14 +24,14 @@ export function Header() {
         </Link>
 
         <nav aria-label="Principal" className="hidden md:block">
-          <ul className="flex items-baseline gap-9">
+          <ul className="flex items-baseline gap-8">
             {site.nav.map((item, i) => {
-              const current = isHome && active === item.id;
+              const current = item.href ? pathname.startsWith(item.href) : isHome && active === item.id;
               return (
                 <li key={item.id}>
                   <Link
-                    href={`/#${item.id}`}
-                    aria-current={current ? "location" : undefined}
+                    href={item.href ?? `/#${item.id}`}
+                    aria-current={current ? (item.href ? "page" : "location") : undefined}
                     className={`${sizes[i]} relative pb-1 font-medium uppercase tracking-[0.18em] text-tinta transition-colors duration-300 hover:text-cobre after:absolute after:inset-x-0 after:-bottom-px after:h-px after:origin-left after:bg-cobre after:transition-transform after:duration-500 after:ease-suave ${
                       current ? "after:scale-x-100" : "after:scale-x-0"
                     }`}
