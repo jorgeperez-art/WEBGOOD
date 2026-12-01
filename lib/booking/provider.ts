@@ -11,6 +11,8 @@ export interface BookingProvider {
   getAvailableSlots(date: string): Promise<Slot[]>;
   /** Días de la semana con horario (0 = lunes). Si falta, se usan los de site.ts. */
   getOpenWeekdays?(): Promise<number[]>;
+  /** Días concretos con citas ("YYYY-MM-DD") si la agenda va por turnos; null si manda el horario semanal. */
+  getOpenDates?(from: string, to: string): Promise<string[] | null>;
   /** Lanza SlotTakenError si la franja se ha ocupado mientras tanto. */
   createAppointment(input: AppointmentInput): Promise<{ id: string }>;
 }

@@ -1,7 +1,13 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createAppointmentAction, getOpenWeekdaysAction, getSlotsAction, type BookingState } from "@/app/actions/booking";
+import {
+  createAppointmentAction,
+  getOpenDatesAction,
+  getOpenWeekdaysAction,
+  getSlotsAction,
+  type BookingState,
+} from "@/app/actions/booking";
 import { isTbc, site } from "@/content/site";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
@@ -37,15 +43,18 @@ export function Wizard() {
   const goToDays = () => {
     setStep(1);
     startLoadingDays(async () => {
-      // Los días con horario salen de la agenda; si no responde, los de site.ts.
-      const fromAgenda = await getOpenWeekdaysAction();
-      const open = fromAgenda ? new Set(fromAgenda) : siteWeekdays;
+      // Si la agenda va por turnos, solo los días con algún óptico de turno.
+      const [dates, fromAgenda] = await Promise.all([getOpenDatesAction(), getOpenWeekdaysAction()]);
       const now = new Date();
-      setDays(
-        Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i)).filter((d) =>
-          open.has(weekdayOf(d)),
-        ),
-      );
+      const ahead = Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i));
+      if (dates) {
+        const withShift = new Set(dates);
+        setDays(ahead.filter((d) => withShift.has(d)));
+        return;
+      }
+      // Si no, los días con horario salen de la agenda; si no responde, los de site.ts.
+      const open = fromAgenda ? new Set(fromAgenda) : siteWeekdays;
+      setDays(ahead.filter((d) => open.has(weekdayOf(d))));
     });
   };
 

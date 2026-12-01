@@ -2,9 +2,10 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { site } from "@/content/site";
 import { freeSlots } from "./slots";
-import { canaryToUtc, wallTime } from "./time";
+import { canaryToUtc, wallTime, weekdayOf } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
 import { notifyBookingWhatsApp } from "./whatsapp-alert";
+import { freeStaff, type Shift } from "./shifts";
 import type { OpeningHoursRow } from "./types";
 
 /**
@@ -18,7 +19,14 @@ import type { OpeningHoursRow } from "./types";
  * Columnas de `appointments` en goodview-erp que usa la web. La fecha y las
  * horas son locales de Canarias.
  */
-type ErpAppointment = { id: string; date: string; time_start: string; time_end: string; created_at: string };
+type ErpAppointment = {
+  id: string;
+  date: string;
+  time_start: string;
+  time_end: string;
+  created_at: string;
+  optometrist_id?: string | null;
+};
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -109,7 +117,7 @@ function erpDb() {
 async function dayAppointments(date: string, from?: string, to?: string) {
   let query = erpDb()
     .from("appointments")
-    .select("id, date, time_start, time_end, created_at")
+    .select("id, date, time_start, time_end, created_at, optometrist_id")
     .eq("date", date)
     .neq("status", "cancelada");
   if (from && to) query = query.lt("time_start", to).gt("time_end", from);
@@ -126,6 +134,31 @@ async function isBlockedDay(date: string) {
   if (error) throw error;
   return (data ?? []).length > 0;
 }
+
+/**
+ * Turnos del mes de la app (tabla `agenda_shifts`). null si no se trabaja por
+ * turnos (no hay ninguno guardado, o la tabla aún no existe): entonces manda el
+ * horario semanal. Si hay turnos, un día sin ninguno no tiene citas.
+ */
+export async function erpShifts(from: string, to = from): Promise<(Shift & { date: string })[] | null> {
+  const any = await erpDb().from("agenda_shifts").select("id").limit(1);
+  if (any.error || !(any.data ?? []).length) return null;
+  const { data, error } = await erpDb()
+    .from("agenda_shifts")
+    .select("date, staff_id, time_start, time_end")
+    .gte("date", from)
+    .lte("date", to);
+  if (error) throw error;
+  return (data ?? []).map((s) => ({
+    date: s.date as string,
+    staff_id: s.staff_id as string,
+    start: String(s.time_start).slice(0, 5),
+    end: String(s.time_end).slice(0, 5),
+  }));
+}
+
+const asBusy = (list: ErpAppointment[]) =>
+  list.map((b) => ({ start: b.time_start, end: b.time_end, optometrist_id: b.optometrist_id ?? null }));
 
 /** Ficha existente con ese email o teléfono, para enlazar la cita. */
 async function findPatientStrict(email: string, phone: string): Promise<string | null> {
@@ -144,6 +177,21 @@ const findPatient = (email: string, phone: string) => findPatientStrict(email, p
 export const erpProvider: BookingProvider = {
   async getAvailableSlots(date) {
     if (await isBlockedDay(date)) return [];
+    const shifts = await erpShifts(date);
+    if (shifts) {
+      // Por turnos: cada turno marca sus horas y cabe una cita por óptico libre.
+      const weekday = weekdayOf(date);
+      const hours = shifts.map((s) => ({ weekday, opensAt: s.start, closesAt: s.end, slotMinutes: site.booking.slotMinutes }));
+      const busy = asBusy(await dayAppointments(date));
+      const seen = new Set<string>();
+      return freeSlots({ date, hours, busy: [], now: new Date(), minNoticeMinutes: site.booking.minNoticeMinutes }).filter((slot) => {
+        if (seen.has(slot.startsAt)) return false;
+        seen.add(slot.startsAt);
+        const start = local(slot.startsAt).time.slice(0, 5);
+        const end = local(slot.endsAt).time.slice(0, 5);
+        return freeStaff(shifts, busy, start, end).length > 0;
+      });
+    }
     const [{ hours }, busy] = await Promise.all([erpHours(), dayAppointments(date)]);
     return freeSlots({
       date,
@@ -157,6 +205,11 @@ export const erpProvider: BookingProvider = {
     });
   },
 
+  async getOpenDates(from, to) {
+    const shifts = await erpShifts(from, to);
+    return shifts ? [...new Set(shifts.map((s) => s.date))].sort() : null;
+  },
+
   async getOpenWeekdays() {
     const { hours } = await erpHours();
     return [...new Set(hours.map((h) => h.weekday))].sort((a, b) => a - b);
@@ -166,7 +219,13 @@ export const erpProvider: BookingProvider = {
     const start = local(input.startsAt);
     const end = local(input.endsAt);
     const clashes = () => dayAppointments(start.date, start.time, end.time);
-    if ((await clashes()).length) throw new SlotTakenError();
+    // Por turnos, la cita va a un óptico de turno libre; si no, cabe una sola cita a la vez.
+    const shifts = await erpShifts(start.date);
+    const fits = (list: ErpAppointment[]) =>
+      shifts ? freeStaff(shifts, asBusy(list), start.time.slice(0, 5), end.time.slice(0, 5)) : list.length ? [] : ["libre"];
+    const staffFree = fits(await clashes());
+    if (!staffFree.length) throw new SlotTakenError();
+    const optometrist = shifts ? staffFree[0] : null;
 
     const notes = [
       `Reserva desde la web: ${input.name}`,
@@ -185,6 +244,7 @@ export const erpProvider: BookingProvider = {
       date: start.date,
       time_start: start.time,
       time_end: end.time,
+      ...(optometrist ? { optometrist_id: optometrist } : {}),
     };
     const insert = (values: typeof row) => erpDb().from("appointments").insert(values).select("id").single();
     let { data, error } = await insert(row);
@@ -194,9 +254,14 @@ export const erpProvider: BookingProvider = {
 
     // La app no impide solapes: si otra reserva entró a la vez, gana la primera.
     const clash = await clashes();
-    if (clash[0] && clash[0].id !== data.id) {
+    const before = clash.slice(0, Math.max(0, clash.findIndex((b) => b.id === data.id)));
+    const stillFree = fits(before);
+    if (!stillFree.length) {
       await erpDb().from("appointments").delete().eq("id", data.id);
       throw new SlotTakenError();
+    }
+    if (optometrist && !stillFree.includes(optometrist)) {
+      await erpDb().from("appointments").update({ optometrist_id: stillFree[0] }).eq("id", data.id);
     }
     await notifyBookingWhatsApp(data.id);
     return { id: data.id };
