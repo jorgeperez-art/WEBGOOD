@@ -4,6 +4,7 @@ import { site } from "@/content/site";
 import { freeSlots } from "./slots";
 import { canaryToUtc, wallTime } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
+import { notifyBookingWhatsApp } from "./whatsapp-alert";
 import type { OpeningHoursRow } from "./types";
 
 /**
@@ -131,7 +132,7 @@ async function findPatientStrict(email: string, phone: string): Promise<string |
   const { data, error } = await erpDb()
     .from("patients")
     .select("id")
-    .or(`email.eq.${email.toLowerCase()},phone.eq.${phone.replace(/[^\d+]/g, "")}`)
+    .or([email ? `email.eq.${email.toLowerCase()}` : null, phone ? `phone.eq.${phone.replace(/[^\d+]/g, "")}` : null].filter(Boolean).join(","))
     .limit(1);
   if (error) throw error;
   return data?.[0]?.id ?? null;
@@ -169,8 +170,8 @@ export const erpProvider: BookingProvider = {
 
     const notes = [
       `Reserva desde la web: ${input.name}`,
-      `Teléfono: ${input.phone}`,
-      `Email: ${input.email}`,
+      input.phone ? `Teléfono: ${input.phone}` : null,
+      input.email ? `Email: ${input.email}` : null,
       `Motivo: ${input.reason}`,
       input.notes ? `Comentario: ${input.notes}` : null,
       `Consentimiento: ${input.consentAt}`,
@@ -197,6 +198,7 @@ export const erpProvider: BookingProvider = {
       await erpDb().from("appointments").delete().eq("id", data.id);
       throw new SlotTakenError();
     }
+    await notifyBookingWhatsApp(data.id);
     return { id: data.id };
   },
 };

@@ -74,6 +74,9 @@ export function Wizard() {
   );
 
   const errors = state.status === "error" ? state.errors : {};
+  // Lo que escribió la persona, para no vaciar el formulario si hay un error.
+  const values = state.status === "error" ? (state.values ?? {}) : {};
+  const hasFieldErrors = Object.keys(errors).some((k) => k !== "form");
   const current = state.status === "ok" ? 3 : step;
 
   return (
@@ -185,16 +188,19 @@ export function Wizard() {
 
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <Field id="cita-nombre" label="Nombre" error={errors.name}>
-              <input id="cita-nombre" name="name" autoComplete="name" required className={input} />
+              <input id="cita-nombre" name="name" autoComplete="name" required defaultValue={values.name} className={input} />
             </Field>
+            <p className="text-sm text-acero sm:col-span-2">
+              Déjanos tu teléfono o tu email (con uno basta) para confirmarte la cita.
+            </p>
             <Field id="cita-telefono" label="Teléfono" error={errors.phone}>
-              <input id="cita-telefono" name="phone" type="tel" autoComplete="tel" required className={input} />
+              <input id="cita-telefono" name="phone" type="tel" autoComplete="tel" defaultValue={values.phone} className={input} />
             </Field>
-            <Field id="cita-email" label="Email" error={errors.email} className="sm:col-span-2">
-              <input id="cita-email" name="email" type="email" autoComplete="email" required className={input} />
+            <Field id="cita-email" label="Email" error={errors.email}>
+              <input id="cita-email" name="email" type="email" autoComplete="email" defaultValue={values.email} className={input} />
             </Field>
             <Field id="cita-comentario" label="Comentario (opcional)" error={errors.notes} className="sm:col-span-2">
-              <textarea id="cita-comentario" name="notes" rows={3} maxLength={1000} className={input} />
+              <textarea id="cita-comentario" name="notes" rows={3} maxLength={1000} defaultValue={values.notes} className={input} />
             </Field>
           </div>
 
@@ -209,9 +215,9 @@ export function Wizard() {
             </span>
           </label>
           {errors.consent && <p className="mt-2 text-sm text-cobre">{errors.consent}</p>}
-          {errors.form && (
+          {(errors.form || hasFieldErrors) && (
             <p role="alert" className="mt-4 text-sm text-cobre">
-              {errors.form}
+              {errors.form ?? "No se ha enviado: revisa los datos marcados arriba."}
             </p>
           )}
 

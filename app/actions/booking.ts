@@ -38,7 +38,7 @@ export async function getOpenWeekdaysAction(): Promise<number[] | null> {
 
 export type BookingState =
   | { status: "idle" }
-  | { status: "error"; errors: FieldErrors }
+  | { status: "error"; errors: FieldErrors; values?: Record<string, string> }
   | { status: "ok"; startsAt: string; reason: string; name: string; emailed: boolean };
 
 export async function createAppointmentAction(_prev: BookingState, formData: FormData): Promise<BookingState> {
@@ -66,7 +66,11 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
       const key = issue.path[0] as keyof FieldErrors;
       errors[key] ??= issue.message;
     }
-    return { status: "error", errors };
+    // Se devuelven los datos escritos para que el formulario no se vacíe.
+    const values = Object.fromEntries(
+      ["name", "phone", "email", "notes"].map((k) => [k, String(formData.get(k) ?? "")]),
+    );
+    return { status: "error", errors, values };
   }
 
   const v = parsed.data;
