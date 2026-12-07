@@ -48,7 +48,7 @@ export const supabaseProvider: BookingProvider = {
         name: input.name,
         phone: input.phone,
         email: input.email,
-        notes: input.notes,
+        notes: [`Tienda: ${input.storeName}`, input.notes].filter(Boolean).join("\n") || null,
         consent_at: input.consentAt,
       })
       .select("id")

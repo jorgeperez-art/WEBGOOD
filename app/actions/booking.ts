@@ -1,6 +1,6 @@
 "use server";
 
-import { site } from "@/content/site";
+import { reasonsForStore, site, storeBooksOnline, storeById } from "@/content/site";
 import { BookingNotConfiguredError, SlotTakenError, getBookingProvider } from "@/lib/booking/provider";
 import { appointmentSchema, dateSchema, type FieldErrors } from "@/lib/booking/schema";
 import { canaryDate } from "@/lib/booking/time";
@@ -10,7 +10,14 @@ import { isRateLimited } from "@/lib/rate-limit";
 
 export type SlotsResult = { ok: true; slots: Slot[] } | { ok: false; error: string };
 
-export async function getSlotsAction(date: string): Promise<SlotsResult> {
+export async function getSlotsAction(date: string, storeId: string): Promise<SlotsResult> {
+  const store = storeById(storeId);
+  if (!store) return { ok: false, error: "Elige una tienda" };
+  // Arona (u otra tienda sin sucursal en el ERP) no lee la agenda de Puerto.
+  if (!storeBooksOnline(store)) {
+    return { ok: false, error: "La reserva online de esta tienda aún no está disponible." };
+  }
+
   const parsed = dateSchema.safeParse(date);
   const today = canaryDate(new Date());
   const last = canaryDate(new Date(), site.booking.daysAhead);
@@ -51,12 +58,12 @@ export async function getOpenDatesAction(): Promise<string[] | null> {
 export type BookingState =
   | { status: "idle" }
   | { status: "error"; errors: FieldErrors; values?: Record<string, string> }
-  | { status: "ok"; startsAt: string; reason: string; name: string; emailed: boolean };
+  | { status: "ok"; startsAt: string; reason: string; name: string; storeName: string; emailed: boolean };
 
 export async function createAppointmentAction(_prev: BookingState, formData: FormData): Promise<BookingState> {
   // Honeypot: los bots rellenan el campo oculto. Fingimos éxito para no darles pistas.
   if (String(formData.get("website") ?? "") !== "") {
-    return { status: "ok", startsAt: String(formData.get("startsAt") ?? ""), reason: "", name: "", emailed: true };
+    return { status: "ok", startsAt: String(formData.get("startsAt") ?? ""), reason: "", name: "", storeName: "", emailed: true };
   }
 
   // Si el límite no se puede comprobar, la reserva sigue: es una protección, no un requisito.
@@ -86,11 +93,21 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
   }
 
   const v = parsed.data;
-  if (!site.bookingReasons.includes(v.reason)) {
+  const store = storeById(v.storeId);
+  if (!store) return { status: "error", errors: { storeId: "Elige una tienda" } };
+  if (!storeBooksOnline(store)) {
+    return {
+      status: "error",
+      errors: { form: "La reserva online de esta tienda aún no está disponible." },
+    };
+  }
+  if (!reasonsForStore(store).includes(v.reason)) {
     return { status: "error", errors: { reason: "Elige un motivo de la lista" } };
   }
 
   const appointment = {
+    storeId: store.id,
+    storeName: store.name,
     reason: v.reason,
     startsAt: v.startsAt,
     endsAt: v.endsAt,
@@ -121,5 +138,5 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
   }
 
   const emailed = await sendBookingEmails(appointment);
-  return { status: "ok", startsAt: v.startsAt, reason: v.reason, name: v.name, emailed };
+  return { status: "ok", startsAt: v.startsAt, reason: v.reason, name: v.name, storeName: store.name, emailed };
 }

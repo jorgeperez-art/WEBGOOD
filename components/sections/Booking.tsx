@@ -11,7 +11,9 @@ export function Booking() {
           <h2 id="reservar-titulo" className="text-3xl font-extralight tracking-tight md:text-4xl">
             Reservar cita
           </h2>
-          <p className="mt-6 max-w-md text-acero">Elige el motivo, el día y la hora. Te confirmamos la cita por email.</p>
+          <p className="mt-6 max-w-md text-acero">
+            Elige primero la tienda, luego el motivo, el día y la hora. Te confirmamos la cita por email.
+          </p>
           <div className="mt-10">
             <Wizard />
           </div>

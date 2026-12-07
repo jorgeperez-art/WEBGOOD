@@ -13,6 +13,10 @@ import type { OpeningHoursRow } from "./types";
  * tabla `appointments` y crea ahí las nuevas con el estado por defecto, así salen
  * directamente en la Agenda de la app. Para bloquear un hueco basta con
  * crear una cita en la app.
+ *
+ * Esta conexión es la de una sola tienda (Puerto de la Cruz). El ERP no tiene
+ * sucursal: no se filtra por tienda. Arona no llega aquí mientras su agenda
+ * siga en "pendiente" (lo corta app/actions/booking.ts).
  */
 
 /**
@@ -228,6 +232,7 @@ export const erpProvider: BookingProvider = {
     const optometrist = shifts ? staffFree[0] : null;
 
     const notes = [
+      `Tienda: ${input.storeName}`,
       `Reserva desde la web: ${input.name}`,
       input.phone ? `Teléfono: ${input.phone}` : null,
       input.email ? `Email: ${input.email}` : null,

@@ -114,9 +114,15 @@ async function confirmToCustomer(db: SupabaseClient, appt: Appt, send: Send) {
     .insert({ appointment_id: String(appt.id), kind: "confirmacion", chat_id: chatId });
   if (dup) return;
 
+  const tienda = notes.match(/^Tienda:\s*(.+)$/m)?.[1]?.trim();
+  // Puerto mantiene la frase de siempre. Otra tienda no hereda la dirección de Puerto.
+  const lugar =
+    !tienda || tienda === "Puerto de la Cruz"
+      ? "Te esperamos en Calle Blanco nº 1, Puerto de la Cruz."
+      : `Te esperamos en la tienda de ${tienda}.`;
   const body =
-    `Hola${name ? ` ${name}` : ""}, tu cita en *Goodview* está confirmada para el ${prettyDay(appt.date)} a las ${hhmm(appt.time_start)}. ` +
-    "Te esperamos en Calle Blanco nº 1, Puerto de la Cruz. Si necesitas cambiarla, contesta a este mensaje.";
+    `Hola${name ? ` ${name}` : ""}, tu cita en *Goodview* (${tienda || "Puerto de la Cruz"}) está confirmada para el ${prettyDay(appt.date)} a las ${hhmm(appt.time_start)}. ` +
+    `${lugar} Si necesitas cambiarla, contesta a este mensaje.`;
   // Queda en el historial del chat para que el asistente sepa de qué cita habla si el cliente contesta.
   await db.from("whatsapp_chats").upsert({ chat_id: chatId, last_message_at: new Date().toISOString() }, { onConflict: "chat_id" });
   await db.from("whatsapp_messages").insert({ chat_id: chatId, role: "asistente", body });

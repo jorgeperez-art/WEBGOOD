@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site } from "@/content/site";
+import { site, stores } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
 import { Tbc } from "@/components/ui/Tbc";
 
@@ -12,6 +12,15 @@ export function Footer() {
           <p className="text-sm text-acero">
             {site.legal.name} · CIF <Tbc value={site.legal.cif} />
           </p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs uppercase tracking-[0.14em]">
+            {stores.map((store) => (
+              <li key={store.id}>
+                <Link href="/#visitanos" className="hover:text-cobre">
+                  {store.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="space-y-4 md:text-right">
           <nav aria-label="Contenido">

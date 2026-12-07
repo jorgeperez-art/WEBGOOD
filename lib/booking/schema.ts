@@ -4,6 +4,7 @@ export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no vál
 
 export const appointmentSchema = z
   .object({
+    storeId: z.string().trim().min(1, "Elige una tienda").max(40),
     reason: z.string().trim().min(1, "Elige un motivo").max(120),
     startsAt: z.iso.datetime({ message: "Elige un día y una hora" }),
     endsAt: z.iso.datetime({ message: "Elige un día y una hora" }),

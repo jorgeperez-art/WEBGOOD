@@ -13,9 +13,13 @@ npm run lint
 
 ## Datos del negocio
 
-Todos los datos (dirección, horario, teléfono, servicios, marcas, textos legales…) viven en
+Los datos de cada tienda (dirección, horario, teléfono y el hueco de sucursal en el ERP) viven en
+[`content/stores.ts`](content/stores.ts). El resto (servicios, marcas, textos) sigue en
 [`content/site.ts`](content/site.ts). Lo que aún no está confirmado se escribe con `tbc("…")` y
 la web lo muestra como `[… por confirmar]`. No se inventa ningún dato.
+
+La reserva de Puerto de la Cruz lee la agenda de goodview-erp (Supabase). Arona no usa esa agenda
+hasta que el ERP tenga sucursales: el hueco está en `erpBranchId`, marcado como PENDIENTE.
 
 ## Identidad
 
