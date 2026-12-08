@@ -54,9 +54,6 @@ export default async function Page({ params }: PageProps<"/servicios/[slug]">) {
           </p>
           <h1 className="text-4xl font-extralight tracking-tight text-balance md:text-5xl">{group.title}</h1>
           <p className="mt-8 text-lg font-light leading-relaxed md:text-xl">{group.intro}</p>
-          {group.slug === "taller" && (
-            <p className="mt-4 text-sm text-acero">Solo en la tienda de Puerto de la Cruz.</p>
-          )}
           <h2 className="mt-12 text-xs font-medium uppercase tracking-[0.18em]">Qué hacemos</h2>
           <ul className="mt-4 border-t border-linea">
             {group.items.map((item) => (

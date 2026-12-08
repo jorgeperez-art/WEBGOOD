@@ -37,9 +37,6 @@ export function Services() {
                     </span>
                   </Link>
                 </h3>
-                {group.slug === "taller" && (
-                  <p className="mt-3 text-sm text-acero">Solo en la tienda de Puerto de la Cruz.</p>
-                )}
                 <ul className="grid sm:grid-cols-2 sm:gap-x-8">
                   {group.items.map((item) => (
                     <li key={item} className="border-b border-linea py-3.5 text-[0.95rem]">
