@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { addressLine, isTbc, phoneTel, site, stores, tbc, type Store } from "@/content/site";
+import { addressLine, phoneTel, site, stores, tbc, type Store } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { Tbc } from "@/components/ui/Tbc";
@@ -99,9 +99,6 @@ export function Visit() {
                     </p>
                   )}
                 </div>
-                {isTbc(store.hoursLabel) && (
-                  <p className="mt-4 text-sm text-acero">El horario de esta tienda es distinto al de Puerto de la Cruz.</p>
-                )}
               </div>
             );
           })}
