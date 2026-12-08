@@ -9,10 +9,10 @@
  * El enlace de Maps es una búsqueda con esa dirección, no un local verificado.
  * Teléfono confirmado (8-12-2026): 922 790 337. No es WhatsApp.
  * WhatsApp confirmado (8-12-2026): 689 093 755 (wa.me/34689093755). Es otro número.
+ * Horario confirmado: lunes a viernes 9:30–13:00 y 16:30–20:00; sábados 9:00–13:30; domingos cerrado.
  * Siguen sin confirmar:
  * - geo (latitud y longitud), si se quiere el mapa preciso
  * - email (solo si Arona tiene un correo propio; no copiar el de Puerto sin confirmarlo)
- * - openingHours y hoursLabel (el horario de tienda es distinto al de Puerto: no reutilizar el de Puerto)
  *
  * erpBranchId y erpBranchSlug salen de goodview-erp (PR de sucursales).
  * La web filtra turnos, citas y días bloqueados por branch_id.
@@ -123,9 +123,13 @@ export const stores = [
     /** Búsqueda en Google Maps con la dirección confirmada. No es una ficha de local verificada. */
     mapsUrl:
       "https://www.google.com/maps/search/?api=1&query=Av.+Antonio+Dom%C3%ADnguez+20,+38632+Arona,+Santa+Cruz+de+Tenerife",
-    /** El horario es distinto al de Puerto y aún no está confirmado. No rellenar con el de Puerto. */
-    openingHours: [],
-    hoursLabel: tbc("Horario de Arona"),
+    /** Horario de la tienda (hora de Canarias). Distinto al de Puerto. Domingos cerrado. */
+    openingHours: [
+      { days: ["Mo", "Tu", "We", "Th", "Fr"], opens: "09:30", closes: "13:00" },
+      { days: ["Mo", "Tu", "We", "Th", "Fr"], opens: "16:30", closes: "20:00" },
+      { days: ["Sa"], opens: "09:00", closes: "13:30" },
+    ],
+    hoursLabel: "Lunes a viernes 9:30 – 13:00 y 16:30 – 20:00 · Sábados 9:00 – 13:30 · Domingos cerrado",
     agenda: "sucursal",
     erpBranchId: "22222222-2222-4222-8222-222222222222",
     erpBranchSlug: "arona",
