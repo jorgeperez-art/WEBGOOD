@@ -102,9 +102,10 @@ export const stores = [
   {
     id: "arona",
     name: "Arona",
-    offer: "Gabinete y venta. Sin taller",
+    offer: "Gabinete y venta",
     opensLabel: "Desde el 9 de diciembre de 2026",
-    hasWorkshop: false,
+    /** La cita de taller se puede pedir en esta tienda. */
+    hasWorkshop: true,
     address: {
       /** Confirmada por Jorge (8-12-2026). */
       street: "Av. Antonio Domínguez, 20",

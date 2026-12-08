@@ -39,10 +39,9 @@ export function GET() {
     `- Reservar cita: ${link("/#reservar")}`,
     "",
     "## Servicios",
-    ...site.services.map((g) => {
-      const where = g.slug === "taller" ? " Solo en Puerto de la Cruz." : "";
-      return `- [${g.title}](${link(`/servicios/${g.slug}`)}): ${g.items.join(", ")}.${where}`;
-    }),
+    ...site.services.map(
+      (g) => `- [${g.title}](${link(`/servicios/${g.slug}`)}): ${g.items.join(", ")}.`,
+    ),
     "",
     "## Consejos",
     ...articles.map((a) => `- [${a.title}](${link(`/consejos/${a.slug}`)}): ${a.excerpt}`),

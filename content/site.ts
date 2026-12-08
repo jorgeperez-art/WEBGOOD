@@ -133,7 +133,7 @@ export const site = {
       ],
     },
   ],
-  /** Motivos de cita: los grupos de servicios más una opción abierta. El taller solo en tiendas que lo tienen. */
+  /** Motivos de cita: los grupos de servicios más una opción abierta. El taller, en las tiendas que lo admiten. */
   bookingReasons: [
     "Examen visual y salud visual",
     "Gafas y lentes",
@@ -203,7 +203,7 @@ export const serviceBySlug = (slug: string) => site.services.find((g) => g.slug 
 
 const WORKSHOP_REASON_PREFIX = "Taller";
 
-/** Motivos que esa tienda puede reservar. Arona no ofrece taller ni reparaciones. */
+/** Motivos que esa tienda puede reservar. El de taller, solo si la tienda lo admite. */
 export function reasonsForStore(store: Store): readonly string[] {
   return site.bookingReasons.filter((reason) => store.hasWorkshop || !reason.startsWith(WORKSHOP_REASON_PREFIX));
 }
