@@ -6,9 +6,11 @@ import {
   getOpenDatesAction,
   getOpenWeekdaysAction,
   getSlotsAction,
+  getStoreAvailabilityAction,
   type BookingState,
 } from "@/app/actions/booking";
-import { isTbc, phoneTel, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { isTbc, phoneInternational, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
@@ -37,7 +39,7 @@ export function Wizard() {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [slotsError, setSlotsError] = useState("");
   const [loadingSlots, startLoading] = useTransition();
-  const [agendaPending, setAgendaPending] = useState(false);
+  const [agendaNote, setAgendaNote] = useState<null | "no-hours">(null);
 
   const store = stores.find((item) => item.id === storeId) ?? null;
   const reasons = store ? reasonsForStore(store) : [];
@@ -49,16 +51,23 @@ export function Wizard() {
   const goToDays = () => {
     setStep(2);
     if (!store || !storeBooksOnline(store)) {
-      setAgendaPending(true);
+      setAgendaNote("no-hours");
       setDays([]);
       setDate("");
       setSlot(null);
       return;
     }
-    setAgendaPending(false);
+    setAgendaNote(null);
+    const chosen = store.id;
     startLoadingDays(async () => {
+      const availability = await getStoreAvailabilityAction(chosen);
+      if (availability === "no-hours") {
+        setAgendaNote("no-hours");
+        setDays([]);
+        return;
+      }
       // Si la agenda va por turnos, solo los días con algún óptico de turno.
-      const [dates, fromAgenda] = await Promise.all([getOpenDatesAction(), getOpenWeekdaysAction()]);
+      const [dates, fromAgenda] = await Promise.all([getOpenDatesAction(chosen), getOpenWeekdaysAction(chosen)]);
       const now = new Date();
       const ahead = Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i));
       if (dates) {
@@ -195,11 +204,8 @@ export function Wizard() {
       {current === 2 && (
         <fieldset className="mt-8 min-w-0">
           <legend className="text-lg font-normal">Elige día y hora{store ? ` en ${store.name}` : ""}</legend>
-          {agendaPending ? (
-            <p className="mt-5 max-w-md text-sm text-acero">
-              {store?.name ?? "Esta tienda"} todavía no tiene cita online. El horario de sus ópticos se configurará en
-              la agenda y entonces podrás elegir día y hora aquí. Mientras, no hay horas que mostrar.
-            </p>
+          {agendaNote === "no-hours" ? (
+            <NoHours storeName={store?.name ?? "Esta tienda"} whatsapp={store?.whatsapp} />
           ) : (
             <>
               <div className="-mx-6 mt-5 flex gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:thin] md:-mx-8 md:px-8">
@@ -248,7 +254,7 @@ export function Wizard() {
               </div>
             </>
           )}
-          <Nav back={() => setStep(1)} next={() => setStep(3)} canNext={!!slot && !agendaPending} />
+          <Nav back={() => setStep(1)} next={() => setStep(3)} canNext={!!slot && agendaNote !== "no-hours"} />
         </fieldset>
       )}
 
@@ -320,20 +326,48 @@ export function Wizard() {
           </p>
           <p className="mt-6 max-w-md text-sm text-acero">
             {state.emailed && "Te hemos enviado un email con los detalles. "}
-            Te escribiremos para confirmar la cita
-            {confirmedStore ? ` en ${confirmedStore}` : ""}.
-            {store && phoneTel(store.phone) ? (
+            La cita está solicitada y todavía no está confirmada.
+            {confirmedStore ? ` ${confirmedStore}` : " La tienda"} te la confirmará por WhatsApp
+            {store && !isTbc(store.whatsapp) ? (
               <>
-                {" "}
-                Si necesitas cambiarla, llámanos al <a href={phoneTel(store.phone)!}>{store.phone}</a>.
+                :{" "}
+                <a
+                  href={whatsappUrl(
+                    `Hola, he pedido cita en la tienda de ${store.name} y quería confirmarla.`,
+                    store.whatsapp,
+                  )!}
+                  target="_blank"
+                  rel="noopener"
+                  className="text-tinta underline underline-offset-4"
+                >
+                  {store.whatsapp} ({phoneInternational(store.whatsapp)})
+                </a>
+                .
               </>
             ) : (
-              ""
+              "."
             )}
           </p>
         </div>
       )}
     </div>
+  );
+}
+
+function NoHours({ storeName, whatsapp }: { storeName: string; whatsapp?: string }) {
+  const href = whatsapp && !isTbc(whatsapp) ? whatsappUrl(`Hola, quiero pedir cita en la tienda de ${storeName}.`, whatsapp) : null;
+  return (
+    <p className="mt-5 max-w-md text-sm text-acero">
+      {storeName} aún no tiene horas para reservar por aquí. Escríbenos por WhatsApp y te buscamos un hueco.
+      {href && whatsapp ? (
+        <>
+          {" "}
+          <a href={href} target="_blank" rel="noopener" className="text-tinta underline underline-offset-4">
+            {whatsapp} ({phoneInternational(whatsapp)})
+          </a>
+        </>
+      ) : null}
+    </p>
   );
 }
 

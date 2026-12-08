@@ -18,8 +18,9 @@ Los datos de cada tienda (dirección, horario, teléfono y el hueco de sucursal 
 [`content/site.ts`](content/site.ts). Lo que aún no está confirmado se escribe con `tbc("…")` y
 la web lo muestra como `[… por confirmar]`. No se inventa ningún dato.
 
-La reserva de Puerto de la Cruz lee la agenda de goodview-erp (Supabase). Arona no usa esa agenda
-hasta que el ERP tenga sucursales: el hueco está en `erpBranchId`, marcado como PENDIENTE.
+La reserva lee la agenda de goodview-erp y filtra por `erpBranchId` (`branch_id`).
+Si esa columna aún no existe, Puerto sigue igual y Arona no enseña horas.
+El horario de Arona sale de sus turnos; mientras no haya, la web pide escribir por WhatsApp.
 
 ## Identidad
 

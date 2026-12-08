@@ -13,18 +13,10 @@
  * - geo (latitud y longitud), si se quiere el mapa preciso
  * - email (solo si Arona tiene un correo propio; no copiar el de Puerto sin confirmarlo)
  * - openingHours y hoursLabel (el horario de tienda es distinto al de Puerto: no reutilizar el de Puerto)
- * - erpBranchId
  *
- * erpBranchId: el ERP (goodview-erp) hoy NO tiene sucursales. Hay una sola agenda
- * (horario, turnos de óptico y citas) y es la de Puerto de la Cruz. No pongas aquí
- * un identificador inventado.
- *
- * Cuando el ERP guarde la sucursal en turnos, citas, días bloqueados y horario,
- * pega el id real en erpBranchId. Con solo pegarlo, Arona NO empieza a reservar:
- * esta versión de la web solo abre la agenda "unica" (Puerto) y no filtra por un
- * id, para no mezclar las citas de Arona con las de Puerto. Hay que conectar ese
- * id en el código cuando el ERP ya lo tenga. Mientras agenda sea "pendiente",
- * la web no pide ni guarda citas de Arona.
+ * erpBranchId y erpBranchSlug salen de goodview-erp (PR de sucursales).
+ * La web filtra turnos, citas y días bloqueados por branch_id.
+ * Si esa columna todavía no existe, Puerto sigue sin filtrar y Arona no enseña horas.
  */
 
 export const TBC_SUFFIX = "por confirmar";
@@ -70,11 +62,10 @@ export type Store = {
    * "sucursal": solo cuando erpBranchId sea el id real que devuelva el ERP.
    */
   agenda: StoreAgenda;
-  /**
-   * TODO/PENDIENTE. Identificador de sucursal en goodview-erp.
-   * null = el ERP todavía no tiene sucursales. No inventar un id.
-   */
+  /** Uuid de branches.id en goodview-erp. */
   erpBranchId: string | null;
+  /** Slug de branches.slug en goodview-erp. */
+  erpBranchSlug: string | null;
 };
 
 export const stores = [
@@ -104,12 +95,9 @@ export const stores = [
       { days: ["Sa"], opens: "10:00", closes: "14:00" },
     ],
     hoursLabel: "Lunes a viernes 9:30 – 20:30 · Sábados 10:00 – 14:00",
-    /**
-     * La agenda de goodview-erp es, hoy, esta tienda. No hay id de sucursal:
-     * la web lee turnos y citas tal cual, sin filtrar.
-     */
-    agenda: "unica",
-    erpBranchId: null,
+    agenda: "sucursal",
+    erpBranchId: "11111111-1111-4111-8111-111111111111",
+    erpBranchSlug: "puerto-de-la-cruz",
   },
   {
     id: "arona",
@@ -138,9 +126,9 @@ export const stores = [
     /** El horario es distinto al de Puerto y aún no está confirmado. No rellenar con el de Puerto. */
     openingHours: [],
     hoursLabel: tbc("Horario de Arona"),
-    agenda: "pendiente",
-    /** TODO/PENDIENTE: id real de la sucursal en goodview-erp. No inventar. */
-    erpBranchId: null,
+    agenda: "sucursal",
+    erpBranchId: "22222222-2222-4222-8222-222222222222",
+    erpBranchSlug: "arona",
   },
 ] as const satisfies readonly Store[];
 
@@ -150,14 +138,9 @@ export const puerto = stores[0];
 
 export const storeById = (id: string | null | undefined) => stores.find((store) => store.id === id);
 
-/**
- * true solo para la agenda única del ERP (hoy, Puerto de la Cruz).
- * Aunque se rellene erpBranchId, una tienda "pendiente" o "sucursal" sigue
- * cerrada: el ERP aún no distingue sucursales y esta web no escribe citas
- * de Arona en la agenda de Puerto.
- */
+/** La tienda puede pedir cita cuando tiene el id de sucursal del ERP. */
 export function storeBooksOnline(store: Store): boolean {
-  return store.agenda === "unica";
+  return !!store.erpBranchId && !isTbc(store.erpBranchId);
 }
 
 /** Enlace tel: con prefijo +34. Null mientras el número siga por confirmar. */

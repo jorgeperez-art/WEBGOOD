@@ -1,6 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
-import { isTbc, site, storeById } from "@/content/site";
+import { isTbc, phoneInternational, site, storeById } from "@/content/site";
 import { addressLine } from "@/content/stores";
 import type { AppointmentInput } from "@/lib/booking/types";
 import { TIME_ZONE } from "@/lib/booking/time";
@@ -37,6 +37,7 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
   const storeName = store?.name ?? appt.storeName;
   const direccion = store && !isTbc(store.address.street) ? addressLine(store) : storeName;
   const phone = store && !isTbc(store.phone) ? store.phone : "";
+  const whatsapp = store && !isTbc(store.whatsapp) ? `${store.whatsapp} (${phoneInternational(store.whatsapp)})` : "";
 
   // Sin email del cliente (es opcional) solo se avisa a la óptica.
   const tasks: ReturnType<typeof resend.emails.send>[] = [];
@@ -45,12 +46,15 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
     resend.emails.send({
       from,
       to: appt.email,
-      subject: `Tu cita en ${site.brand.name} (${storeName}): ${fecha}`,
+      subject: `Solicitud de cita en ${site.brand.name} (${storeName}): ${fecha}`,
       text: [
         `Hola, ${appt.name}:`,
         "",
         `Hemos recibido tu solicitud de cita en ${storeName} para el ${fecha} (${appt.reason}).`,
-        "Te escribiremos para confirmarla.",
+        "Todavía no está confirmada.",
+        whatsapp
+          ? `${storeName} te la confirmará por WhatsApp: ${whatsapp}.`
+          : `${storeName} te la confirmará por WhatsApp.`,
         "",
         `${site.brand.name} · ${site.brand.descriptor}`,
         `Tienda: ${storeName}`,
@@ -67,8 +71,8 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
         from,
         to: notifyTo,
         ...(appt.email ? { replyTo: appt.email } : {}),
-        subject: `Nueva cita en ${storeName}: ${fecha} · ${appt.name}`,
-        html: `<p><b>${escape(appt.name)}</b> ha pedido cita en <b>${escape(storeName)}</b> para el <b>${escape(fecha)}</b>.</p>
+        subject: `Solicitud por confirmar en ${storeName}: ${fecha} · ${appt.name}`,
+        html: `<p><b>${escape(appt.name)}</b> ha solicitado cita en <b>${escape(storeName)}</b> para el <b>${escape(fecha)}</b>. Hay que confirmarla por WhatsApp.</p>
 <ul><li>Tienda: ${escape(storeName)}</li><li>Motivo: ${escape(appt.reason)}</li><li>Teléfono: ${escape(appt.phone || "—")}</li><li>Email: ${escape(appt.email || "—")}</li>
 <li>Comentario: ${escape(appt.notes ?? "")}</li></ul>`,
       }),

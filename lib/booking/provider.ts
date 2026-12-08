@@ -7,12 +7,20 @@ import type { AppointmentInput, Slot } from "./types";
  * Cambiar de Supabase a Cal.com es
  * cambiar BOOKING_PROVIDER, sin tocar el asistente ni los Server Actions.
  */
+export type StoreAvailability = "shifts" | "weekly" | "no-hours";
+
 export interface BookingProvider {
-  getAvailableSlots(date: string): Promise<Slot[]>;
+  /** storeId es el id de content/stores.ts. Sin él, es Puerto de la Cruz. */
+  getAvailableSlots(date: string, storeId?: string): Promise<Slot[]>;
   /** Días de la semana con horario (0 = lunes). Si falta, se usan los de site.ts. */
-  getOpenWeekdays?(): Promise<number[]>;
+  getOpenWeekdays?(storeId?: string): Promise<number[]>;
   /** Días concretos con citas ("YYYY-MM-DD") si la agenda va por turnos; null si manda el horario semanal. */
-  getOpenDates?(from: string, to: string): Promise<string[] | null>;
+  getOpenDates?(from: string, to: string, storeId?: string): Promise<string[] | null>;
+  /**
+   * "no-hours": la tienda no tiene turnos (Arona hasta que Jorge los guarde).
+   * "weekly": horario semanal. "shifts": turnos del mes.
+   */
+  getStoreAvailability?(storeId: string): Promise<StoreAvailability>;
   /** Lanza SlotTakenError si la franja se ha ocupado mientras tanto. */
   createAppointment(input: AppointmentInput): Promise<{ id: string }>;
 }

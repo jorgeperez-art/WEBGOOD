@@ -1,8 +1,9 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { site } from "@/content/site";
+import { site, storeById } from "@/content/site";
+import { puerto } from "@/content/stores";
 import { freeSlots } from "./slots";
-import { canaryToUtc, wallTime, weekdayOf } from "./time";
+import { canaryDate, canaryToUtc, wallTime, weekdayOf } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
 import { notifyBookingWhatsApp } from "./whatsapp-alert";
 import { freeStaff, type Shift } from "./shifts";
@@ -14,9 +15,11 @@ import type { OpeningHoursRow } from "./types";
  * directamente en la Agenda de la app. Para bloquear un hueco basta con
  * crear una cita en la app.
  *
- * Esta conexión es la de una sola tienda (Puerto de la Cruz). El ERP no tiene
- * sucursal: no se filtra por tienda. Arona no llega aquí mientras su agenda
- * siga en "pendiente" (lo corta app/actions/booking.ts).
+ * Cada tienda filtra por appointments.branch_id, agenda_shifts.branch_id y
+ * blocked_days.branch_id (ids de content/stores.ts). Si esa columna aún no
+ * existe, Puerto sigue sin filtrar y Arona no enseña ni guarda horas.
+ * La cita se guarda con estado por_confirmar. Si la agenda todavía no acepta
+ * ese estado, se guarda sin él para no perder la reserva de Puerto.
  */
 
 /**
@@ -117,24 +120,58 @@ function erpDb() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+type DbError = { code?: string; message?: string } | null;
+
+/** La columna branch_id todavía no está en esta base. */
+function missingBranchColumn(error: DbError) {
+  if (!error) return false;
+  return error.code === "42703" || error.code === "PGRST204" || /branch_id/i.test(error.message ?? "");
+}
+
+/** true en cuanto la agenda ya tiene sucursales. No se memoriza el "no". */
+let branchColumnReady: boolean | null = null;
+async function hasBranchColumn() {
+  if (branchColumnReady === true) return true;
+  const probe = await erpDb().from("appointments").select("branch_id").limit(1);
+  if (!probe.error) {
+    branchColumnReady = true;
+    return true;
+  }
+  if (missingBranchColumn(probe.error)) return false;
+  throw probe.error;
+}
+
+function storeOf(storeId?: string) {
+  return storeById(storeId ?? puerto.id) ?? puerto;
+}
+
 /** Citas no canceladas de un día; con `from`/`to` ("HH:MM:SS"), solo las que se solapan. */
-async function dayAppointments(date: string, from?: string, to?: string) {
-  let query = erpDb()
-    .from("appointments")
-    .select("id, date, time_start, time_end, created_at, optometrist_id")
-    .eq("date", date)
-    .neq("status", "cancelada");
-  if (from && to) query = query.lt("time_start", to).gt("time_end", from);
-  const { data, error } = await query
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
+async function dayAppointments(date: string, from?: string, to?: string, branchId?: string | null) {
+  const run = (withBranch: boolean) => {
+    let query = erpDb()
+      .from("appointments")
+      .select("id, date, time_start, time_end, created_at, optometrist_id")
+      .eq("date", date)
+      .neq("status", "cancelada");
+    if (withBranch && branchId) query = query.eq("branch_id", branchId);
+    if (from && to) query = query.lt("time_start", to).gt("time_end", from);
+    return query.order("created_at", { ascending: true }).order("id", { ascending: true });
+  };
+  let { data, error } = await run(true);
+  if (branchId && missingBranchColumn(error)) ({ data, error } = await run(false));
   if (error) throw error;
   return (data ?? []) as ErpAppointment[];
 }
 
 /** Día cerrado desde la app (Configuración → días bloqueados, tabla `blocked_days`). */
-async function isBlockedDay(date: string) {
-  const { data, error } = await erpDb().from("blocked_days").select("date").eq("date", date).limit(1);
+async function isBlockedDay(date: string, branchId?: string | null) {
+  const run = (withBranch: boolean) => {
+    let query = erpDb().from("blocked_days").select("date").eq("date", date);
+    if (withBranch && branchId) query = query.eq("branch_id", branchId);
+    return query.limit(1);
+  };
+  let { data, error } = await run(true);
+  if (branchId && missingBranchColumn(error)) ({ data, error } = await run(false));
   if (error) throw error;
   return (data ?? []).length > 0;
 }
@@ -144,21 +181,44 @@ async function isBlockedDay(date: string) {
  * turnos (no hay ninguno guardado, o la tabla aún no existe): entonces manda el
  * horario semanal. Si hay turnos, un día sin ninguno no tiene citas.
  */
-export async function erpShifts(from: string, to = from): Promise<(Shift & { date: string })[] | null> {
-  const any = await erpDb().from("agenda_shifts").select("id").limit(1);
-  if (any.error || !(any.data ?? []).length) return null;
-  const { data, error } = await erpDb()
+function mapShifts(rows: { date: string; staff_id: string; time_start: string; time_end: string }[]) {
+  return rows.map((s) => ({
+    date: s.date,
+    staff_id: s.staff_id,
+    start: String(s.time_start).slice(0, 5),
+    end: String(s.time_end).slice(0, 5),
+  }));
+}
+
+/**
+ * Turnos entre dos fechas. null = esta tienda no trabaja por turnos.
+ * Con branchId, solo los de esa sucursal. Si la columna no existe, null para
+ * Arona y el listado sin filtrar para Puerto.
+ */
+export async function erpShifts(
+  from: string,
+  to = from,
+  branchId?: string | null,
+): Promise<(Shift & { date: string })[] | null> {
+  const column = branchId ? await hasBranchColumn() : false;
+  if (branchId && !column) return branchId === puerto.erpBranchId ? erpShifts(from, to) : null;
+  const anyQuery = erpDb().from("agenda_shifts").select("id").limit(1);
+  const any = branchId && column ? await anyQuery.eq("branch_id", branchId) : await anyQuery;
+  if (any.error) {
+    if (branchId && missingBranchColumn(any.error)) return null;
+    throw any.error;
+  }
+  if (!(any.data ?? []).length) return null;
+  let query = erpDb()
     .from("agenda_shifts")
     .select("date, staff_id, time_start, time_end")
     .gte("date", from)
     .lte("date", to);
+  if (branchId && column) query = query.eq("branch_id", branchId);
+  const { data, error } = await query;
+  if (branchId && missingBranchColumn(error)) return null;
   if (error) throw error;
-  return (data ?? []).map((s) => ({
-    date: s.date as string,
-    staff_id: s.staff_id as string,
-    start: String(s.time_start).slice(0, 5),
-    end: String(s.time_end).slice(0, 5),
-  }));
+  return mapShifts((data ?? []) as { date: string; staff_id: string; time_start: string; time_end: string }[]);
 }
 
 const asBusy = (list: ErpAppointment[]) =>
@@ -178,15 +238,35 @@ async function findPatientStrict(email: string, phone: string): Promise<string |
 /** Enlazar la ficha es un extra: si falla, la cita se crea igual sin paciente. */
 const findPatient = (email: string, phone: string) => findPatientStrict(email, phone).catch(() => null);
 
+async function branchFilter(storeId?: string) {
+  const store = storeOf(storeId);
+  const column = await hasBranchColumn();
+  return { store, branchId: column ? store.erpBranchId : null };
+}
+
+async function availabilityOf(storeId?: string) {
+  const { store, branchId } = await branchFilter(storeId);
+  if (!branchId && store.id !== "puerto") return "no-hours" as const;
+  const shifts = await erpShifts(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead), branchId);
+  if (shifts) return "shifts" as const;
+  return store.id === "puerto" ? ("weekly" as const) : ("no-hours" as const);
+}
+
 export const erpProvider: BookingProvider = {
-  async getAvailableSlots(date) {
-    if (await isBlockedDay(date)) return [];
-    const shifts = await erpShifts(date);
+  async getStoreAvailability(storeId) {
+    return availabilityOf(storeId);
+  },
+
+  async getAvailableSlots(date, storeId) {
+    const { store, branchId } = await branchFilter(storeId);
+    if ((await availabilityOf(store.id)) === "no-hours") return [];
+    if (await isBlockedDay(date, branchId)) return [];
+    const shifts = await erpShifts(date, date, branchId);
     if (shifts) {
       // Por turnos: cada turno marca sus horas y cabe una cita por óptico libre.
       const weekday = weekdayOf(date);
       const hours = shifts.map((s) => ({ weekday, opensAt: s.start, closesAt: s.end, slotMinutes: site.booking.slotMinutes }));
-      const busy = asBusy(await dayAppointments(date));
+      const busy = asBusy(await dayAppointments(date, undefined, undefined, branchId));
       const seen = new Set<string>();
       return freeSlots({ date, hours, busy: [], now: new Date(), minNoticeMinutes: site.booking.minNoticeMinutes }).filter((slot) => {
         if (seen.has(slot.startsAt)) return false;
@@ -196,7 +276,7 @@ export const erpProvider: BookingProvider = {
         return freeStaff(shifts, busy, start, end).length > 0;
       });
     }
-    const [{ hours }, busy] = await Promise.all([erpHours(), dayAppointments(date)]);
+    const [{ hours }, busy] = await Promise.all([erpHours(), dayAppointments(date, undefined, undefined, branchId)]);
     return freeSlots({
       date,
       hours,
@@ -209,22 +289,30 @@ export const erpProvider: BookingProvider = {
     });
   },
 
-  async getOpenDates(from, to) {
-    const shifts = await erpShifts(from, to);
+  async getOpenDates(from, to, storeId) {
+    const { branchId } = await branchFilter(storeId);
+    const shifts = await erpShifts(from, to, branchId);
     return shifts ? [...new Set(shifts.map((s) => s.date))].sort() : null;
   },
 
-  async getOpenWeekdays() {
+  async getOpenWeekdays(storeId) {
+    const { store } = await branchFilter(storeId);
+    if (store.id !== "puerto") return [];
     const { hours } = await erpHours();
     return [...new Set(hours.map((h) => h.weekday))].sort((a, b) => a - b);
   },
 
   async createAppointment(input) {
+    const store = storeOf(input.storeId);
+    const { branchId } = await branchFilter(store.id);
+    if (!branchId && store.id !== "puerto") {
+      throw new Error("La agenda todavía no distingue la tienda de Arona");
+    }
     const start = local(input.startsAt);
     const end = local(input.endsAt);
-    const clashes = () => dayAppointments(start.date, start.time, end.time);
+    const clashes = () => dayAppointments(start.date, start.time, end.time, branchId);
     // Por turnos, la cita va a un óptico de turno libre; si no, cabe una sola cita a la vez.
-    const shifts = await erpShifts(start.date);
+    const shifts = await erpShifts(start.date, start.date, branchId);
     const fits = (list: ErpAppointment[]) =>
       shifts ? freeStaff(shifts, asBusy(list), start.time.slice(0, 5), end.time.slice(0, 5)) : list.length ? [] : ["libre"];
     const staffFree = fits(await clashes());
@@ -233,6 +321,7 @@ export const erpProvider: BookingProvider = {
 
     const notes = [
       `Tienda: ${input.storeName}`,
+      store.erpBranchSlug ? `Sucursal: ${store.erpBranchSlug}` : null,
       `Reserva desde la web: ${input.name}`,
       input.phone ? `Teléfono: ${input.phone}` : null,
       input.email ? `Email: ${input.email}` : null,
@@ -241,20 +330,46 @@ export const erpProvider: BookingProvider = {
       `Consentimiento: ${input.consentAt}`,
     ].filter(Boolean);
 
-    const row = {
-      patient_id: await findPatient(input.email, input.phone),
+    const patientId = await findPatient(input.email, input.phone);
+    if (patientId && branchId) {
+      await erpDb()
+        .from("patient_branches")
+        .upsert({ patient_id: patientId, branch_id: branchId }, { onConflict: "patient_id,branch_id" })
+        .then(() => undefined, () => undefined);
+    }
+
+    const core = {
+      patient_id: patientId,
       type: TYPES[input.reason] ?? "otro",
-      // Sin estado: la agenda pone el suyo por defecto (sus estados no coinciden con la documentación).
       notes: notes.join("\n"),
       date: start.date,
       time_start: start.time,
       time_end: end.time,
       ...(optometrist ? { optometrist_id: optometrist } : {}),
     };
-    const insert = (values: typeof row) => erpDb().from("appointments").insert(values).select("id").single();
-    let { data, error } = await insert(row);
-    // 23514: la agenda no acepta ese tipo de cita; se guarda como "otro" para no perder la reserva.
-    if (error?.code === "23514" && row.type !== "otro") ({ data, error } = await insert({ ...row, type: "otro" }));
+    const insert = (values: Record<string, unknown>) =>
+      erpDb().from("appointments").insert(values).select("id").single();
+    let payload: Record<string, unknown> = branchId
+      ? { ...core, branch_id: branchId, status: "por_confirmar" }
+      : core;
+    let { data, error } = await insert(payload);
+    // 23514: la agenda no acepta ese tipo de cita; se guarda como "otro".
+    if (error?.code === "23514" && payload.type !== "otro") {
+      payload = { ...payload, type: "otro" };
+      ({ data, error } = await insert(payload));
+    }
+    // El estado por_confirmar llega con la migración de sucursales. Antes, no se fija.
+    if (error?.code === "23514" && "status" in payload) {
+      const withoutStatus = { ...payload };
+      delete withoutStatus.status;
+      payload = withoutStatus;
+      ({ data, error } = await insert(payload));
+    }
+    if (missingBranchColumn(error)) {
+      if (store.id !== "puerto") throw new Error("La agenda todavía no distingue la tienda de Arona");
+      ({ data, error } = await insert(core));
+      if (error?.code === "23514" && core.type !== "otro") ({ data, error } = await insert({ ...core, type: "otro" }));
+    }
     if (error || !data) throw error ?? new Error("La agenda no devolvió la cita creada");
 
     // La app no impide solapes: si otra reserva entró a la vez, gana la primera.

@@ -25,7 +25,10 @@ export async function getSlotsAction(date: string, storeId: string): Promise<Slo
 
   try {
     const provider = await getBookingProvider();
-    return { ok: true, slots: await provider.getAvailableSlots(date) };
+    if ((await provider.getStoreAvailability?.(store.id)) === "no-hours") {
+      return { ok: false, error: "Esta tienda aún no tiene horas. Escríbenos por WhatsApp." };
+    }
+    return { ok: true, slots: await provider.getAvailableSlots(date, store.id) };
   } catch (error) {
     console.error("[reservas] franjas", error);
     return { ok: false, error: "No hemos podido cargar las horas. Llámanos o inténtalo en unos minutos." };
@@ -33,22 +36,37 @@ export async function getSlotsAction(date: string, storeId: string): Promise<Slo
 }
 
 /** Días de la semana con horario de reserva (0 = lunes), o null si hay que usar los de site.ts. */
-export async function getOpenWeekdaysAction(): Promise<number[] | null> {
+export async function getOpenWeekdaysAction(storeId = "puerto"): Promise<number[] | null> {
   try {
     const provider = await getBookingProvider();
-    return provider.getOpenWeekdays ? await provider.getOpenWeekdays() : null;
+    return provider.getOpenWeekdays ? await provider.getOpenWeekdays(storeId) : null;
   } catch (error) {
     console.error("[reservas] días abiertos", error);
     return null;
   }
 }
 
+export type StoreAvailabilityResult = "shifts" | "weekly" | "no-hours";
+
+/** Cómo tiene la agenda esa tienda. Arona sin turnos es "no-hours". */
+export async function getStoreAvailabilityAction(storeId: string): Promise<StoreAvailabilityResult> {
+  const store = storeById(storeId);
+  if (!store || !storeBooksOnline(store)) return "no-hours";
+  try {
+    const provider = await getBookingProvider();
+    return (await provider.getStoreAvailability?.(store.id)) ?? "weekly";
+  } catch (error) {
+    console.error("[reservas] disponibilidad", error);
+    return store.id === "puerto" ? "weekly" : "no-hours";
+  }
+}
+
 /** Días concretos con citas si la agenda va por turnos (próximos días de reserva), o null. */
-export async function getOpenDatesAction(): Promise<string[] | null> {
+export async function getOpenDatesAction(storeId = "puerto"): Promise<string[] | null> {
   try {
     const provider = await getBookingProvider();
     if (!provider.getOpenDates) return null;
-    return await provider.getOpenDates(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead));
+    return await provider.getOpenDates(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead), storeId);
   } catch (error) {
     console.error("[reservas] días con turno", error);
     return null;
@@ -120,9 +138,15 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
 
   try {
     const provider = await getBookingProvider();
-    // La franja tiene que seguir libre: se comprueba otra vez en el servidor.
+    if ((await provider.getStoreAvailability?.(store.id)) === "no-hours") {
+      return {
+        status: "error",
+        errors: { form: "Esta tienda aún no tiene horas. Escríbenos por WhatsApp." },
+      };
+    }
+    // La franja tiene que seguir libre en ESA tienda: se comprueba otra vez en el servidor.
     const date = canaryDate(new Date(v.startsAt));
-    const free = await provider.getAvailableSlots(date);
+    const free = await provider.getAvailableSlots(date, store.id);
     if (!free.some((s) => s.startsAt === v.startsAt && s.endsAt === v.endsAt)) throw new SlotTakenError();
     await provider.createAppointment(appointment);
   } catch (error) {
