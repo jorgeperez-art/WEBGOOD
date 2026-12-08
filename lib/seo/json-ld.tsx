@@ -1,4 +1,5 @@
-import { isTbc, site, stores, type Store } from "@/content/site";
+import { isTbc, phoneInternational, site, stores, type Store } from "@/content/site";
+import { whatsappProfile } from "@/components/ui/WhatsApp";
 
 const dayNames: Record<string, string> = {
   Mo: "Monday",
@@ -14,7 +15,9 @@ const organizationId = () => `${site.url}/#empresa`;
 
 /** Una ficha schema.org/Optician por tienda. Solo incluye datos confirmados. */
 function opticianNode(store: Store) {
-  const { address, phone, email, geo, mapsUrl, openingHours, hoursLabel } = store;
+  const { address, phone, whatsapp, email, geo, mapsUrl, openingHours, hoursLabel } = store;
+  const whatsappNumber = phoneInternational(whatsapp);
+  const whatsappUrlBare = whatsappProfile(whatsapp);
   const parts = [store.offer.replace(/\.$/, "")];
   if (store.opensLabel) parts.push(store.opensLabel.replace(/\.$/, ""));
   const description = `${parts.join(". ")}.`;
@@ -26,7 +29,17 @@ function opticianNode(store: Store) {
     url: site.url,
     image: new URL("/opengraph-image.jpg", site.url).toString(),
     parentOrganization: { "@id": organizationId() },
-    ...(isTbc(phone) ? {} : { telephone: `+34 ${phone}` }),
+    ...(phoneInternational(phone) ? { telephone: phoneInternational(phone) } : {}),
+    ...(whatsappNumber
+      ? {
+          contactPoint: {
+            "@type": "ContactPoint",
+            telephone: whatsappNumber,
+            contactType: "customer service",
+            ...(whatsappUrlBare ? { url: whatsappUrlBare } : {}),
+          },
+        }
+      : {}),
     ...(isTbc(email) ? {} : { email }),
     address: {
       "@type": "PostalAddress",

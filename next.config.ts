@@ -10,11 +10,13 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/escaparate/**" },
     ],
   },
-  async rewrites() {
+  async redirects() {
     return [
-      // Invitación de la inauguración (HTML estático en public/)
-      { source: "/invitacion", destination: "/invitacion.html" },
-      { source: "/invitacion/enlaces", destination: "/generar-enlaces.html" },
+      // La invitación del 29 de octubre ya no existe. Las urls antiguas vuelven al inicio.
+      { source: "/invitacion", destination: "/", statusCode: 301 },
+      { source: "/invitacion/enlaces", destination: "/", statusCode: 301 },
+      { source: "/invitacion.html", destination: "/", statusCode: 301 },
+      { source: "/generar-enlaces.html", destination: "/", statusCode: 301 },
     ];
   },
   turbopack: {

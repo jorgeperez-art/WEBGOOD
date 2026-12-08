@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { canaryDate } from "@/lib/booking/time";
@@ -5,11 +6,15 @@ import { getBookingProvider } from "@/lib/booking/provider";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * Diagnóstico de la reserva: dice qué falta sin mostrar ninguna clave.
- * Abrir /api/estado-reservas en el navegador.
+ * Diagnóstico de solo lectura. No crea ni borra citas.
+ * Cerrado (404) mientras ESTADO_RESERVAS_SECRET no esté definido.
+ * Con el secreto: Authorization: Bearer <ESTADO_RESERVAS_SECRET>
  */
 export async function GET(request: Request) {
   await connection();
+  if (!authorized(request)) {
+    return NextResponse.json({ ok: false }, { status: 404, headers: { "cache-control": "no-store" } });
+  }
   const env = {
     BOOKING_PROVIDER: process.env.BOOKING_PROVIDER ?? null,
     SUPABASE_URL: Boolean(process.env.SUPABASE_URL),
@@ -60,11 +65,6 @@ export async function GET(request: Request) {
         .limit(1);
       if (error) columnasAgenda = `error: ${error.message}`;
     }
-    // ?guardar=1 prueba a guardar (y borrar) una cita en la agenda.
-    const guardar =
-      new URL(request.url).searchParams.has("guardar") && process.env.ERP_SUPABASE_URL
-        ? await (await import("@/lib/booking/erp-provider")).erpInsertCheck()
-        : undefined;
     // ?reservas=1 lista las últimas reservas web guardadas en la agenda (solo fecha, hora y estado).
     const reservasWeb =
       new URL(request.url).searchParams.has("reservas") && process.env.ERP_SUPABASE_URL
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
           .then((list) => (list ? { porTurnos: true, diasConTurno: [...new Set(list.map((s) => s.date))].length } : { porTurnos: false }))
           .catch((e: Error) => ({ error: e.message }))
       : undefined;
-    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, guardar, reservasWeb, tablas, horario, turnos, prueba: { dia: date, horasLibres: slots.length } });
+    return NextResponse.json({ ok: true, env, erp, web, columnasAgenda, reservasWeb, tablas, horario, turnos, prueba: { dia: date, horasLibres: slots.length } });
   } catch (error) {
     const e = error as { name?: string; message?: string; code?: string; hint?: string };
     return NextResponse.json(
@@ -94,6 +94,15 @@ export async function GET(request: Request) {
       { headers: { "cache-control": "no-store" } },
     );
   }
+}
+
+/** El secreto no viaja en la url. Si falta o no coincide, la ruta parece inexistente. */
+function authorized(request: Request): boolean {
+  const secret = process.env.ESTADO_RESERVAS_SECRET?.trim() ?? "";
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  if (!secret || !token || token.length !== secret.length) return false;
+  return timingSafeEqual(Buffer.from(token), Buffer.from(secret));
 }
 
 function jwtPayload(token: string): { role?: string; ref?: string } {

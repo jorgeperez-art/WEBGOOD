@@ -1,4 +1,5 @@
-import { addressLine, isTbc, site, stores } from "@/content/site";
+import { addressLine, isTbc, phoneInternational, site, stores } from "@/content/site";
+import { whatsappProfile } from "@/components/ui/WhatsApp";
 import { articles } from "@/content/articles";
 
 /** Resumen en texto plano para asistentes de IA (https://llmstxt.org). Solo datos confirmados. */
@@ -14,8 +15,13 @@ export function GET() {
     else lines.push(`- Localidad: ${store.address.city}, ${store.address.region}. Dirección exacta aún no publicada.`);
     if (!isTbc(store.hoursLabel)) lines.push(`- Horario de la tienda: ${store.hoursLabel}`);
     else lines.push("- Horario de la tienda: aún no publicado.");
-    if (!isTbc(store.phone)) lines.push(`- Teléfono: ${store.phone}`);
-    if (!isTbc(store.whatsapp)) lines.push(`- WhatsApp: ${store.whatsapp} (${store.whatsappLabel})`);
+    if (!isTbc(store.phone)) lines.push(`- Teléfono: ${store.phone} (${phoneInternational(store.phone)})`);
+    if (!isTbc(store.whatsapp)) {
+      const profile = whatsappProfile(store.whatsapp);
+      lines.push(
+        `- WhatsApp: ${store.whatsapp} (${phoneInternational(store.whatsapp)}${profile ? `, ${profile}` : ""})`,
+      );
+    }
     if (!isTbc(store.email)) lines.push(`- Email: ${store.email}`);
     if (store.mapsUrl) lines.push(`- Mapa: ${store.mapsUrl}`);
     return lines;

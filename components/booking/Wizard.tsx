@@ -8,7 +8,8 @@ import {
   getSlotsAction,
   type BookingState,
 } from "@/app/actions/booking";
-import { isTbc, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { isTbc, phoneTel, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
 
@@ -86,6 +87,7 @@ export function Wizard() {
   const chooseStore = (id: string) => {
     const next = stores.find((item) => item.id === id);
     setStoreId(id);
+    setFloatingWhatsAppStore(id);
     setDate("");
     setSlot(null);
     setSlots(null);
@@ -320,7 +322,14 @@ export function Wizard() {
             {state.emailed && "Te hemos enviado un email con los detalles. "}
             Te escribiremos para confirmar la cita
             {confirmedStore ? ` en ${confirmedStore}` : ""}.
-            {store && !isTbc(store.phone) ? ` Si necesitas cambiarla, llámanos al ${store.phone}.` : ""}
+            {store && phoneTel(store.phone) ? (
+              <>
+                {" "}
+                Si necesitas cambiarla, llámanos al <a href={phoneTel(store.phone)!}>{store.phone}</a>.
+              </>
+            ) : (
+              ""
+            )}
           </p>
         </div>
       )}

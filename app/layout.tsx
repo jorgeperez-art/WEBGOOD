@@ -3,7 +3,7 @@ import { Fustat } from "next/font/google";
 import { site } from "@/content/site";
 import { Header } from "@/components/layout/Header";
 import { MobileNav } from "@/components/layout/MobileNav";
-import { WhatsAppButton } from "@/components/ui/WhatsApp";
+import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { Footer } from "@/components/layout/Footer";
 import { OpticianJsonLd } from "@/lib/seo/json-ld";
 import "./globals.css";

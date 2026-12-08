@@ -274,41 +274,6 @@ export const erpProvider: BookingProvider = {
 };
 
 /**
- * Diagnóstico: crea y borra al momento una cita de prueba (año 2000,
- * cancelada) con los mismos campos que una reserva real, para ver por qué
- * falla el guardado sin tener que reservar.
- */
-export async function erpInsertCheck() {
-  const results: Record<string, unknown> = {};
-  for (const type of ["otro", ...new Set(Object.values(TYPES))]) {
-    const { data, error } = await erpDb()
-      .from("appointments")
-      .insert({
-        patient_id: null,
-        type,
-        notes: "Prueba de diagnóstico de la web (se borra sola)",
-        date: "2000-01-01",
-        time_start: "09:00:00",
-        time_end: "09:30:00",
-      })
-      .select("id")
-      .single();
-    if (error) {
-      results[type] = { ok: false, codigo: error.code, mensaje: error.message, detalle: error.details };
-      continue;
-    }
-    const removed = await erpDb().from("appointments").delete().eq("id", data.id);
-    results[type] = { ok: true, borrada: !removed.error };
-  }
-  try {
-    results.buscarPaciente = { ok: true, encontrado: Boolean(await findPatientStrict("prueba@example.com", "600000000")) };
-  } catch (error) {
-    results.buscarPaciente = { ok: false, mensaje: (error as Error).message };
-  }
-  return results;
-}
-
-/**
  * Diagnóstico: cuántas reservas de la web hay en la agenda y de qué días,
  * sin datos personales.
  */

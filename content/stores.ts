@@ -5,13 +5,13 @@
  * "[… por confirmar]". No inventar dirección, teléfono, horario, precio ni servicio.
  *
  * --- Arona: qué falta (TODO / PENDIENTE) ---
- * - address.street
- * - address.postalCode
+ * Dirección confirmada (8-12-2026): Av. Antonio Domínguez, 20, 38632 Arona.
+ * El enlace de Maps es una búsqueda con esa dirección, no un local verificado.
+ * Teléfono confirmado (8-12-2026): 922 790 337. No es WhatsApp.
+ * WhatsApp confirmado (8-12-2026): 689 093 755 (wa.me/34689093755). Es otro número.
+ * Siguen sin confirmar:
  * - geo (latitud y longitud), si se quiere el mapa preciso
- * - phone
- * - whatsapp
  * - email (solo si Arona tiene un correo propio; no copiar el de Puerto sin confirmarlo)
- * - mapsUrl
  * - openingHours y hoursLabel (el horario de tienda es distinto al de Puerto: no reutilizar el de Puerto)
  * - erpBranchId
  *
@@ -118,18 +118,23 @@ export const stores = [
     opensLabel: "Desde el 9 de diciembre de 2026",
     hasWorkshop: false,
     address: {
-      street: tbc("Dirección de Arona"),
-      postalCode: tbc("Código postal de Arona"),
+      /** Confirmada por Jorge (8-12-2026). */
+      street: "Av. Antonio Domínguez, 20",
+      postalCode: "38632",
       city: "Arona",
       region: "Santa Cruz de Tenerife",
       country: "ES",
     },
     geo: null,
-    phone: tbc("Teléfono de Arona"),
-    whatsapp: tbc("WhatsApp de Arona"),
+    /** Confirmado por Jorge (8-12-2026). Fijo de la tienda. No es WhatsApp. */
+    phone: "922 790 337",
+    /** Confirmado por Jorge (8-12-2026). Móvil de WhatsApp, distinto del fijo. */
+    whatsapp: "689 093 755",
     whatsappLabel: "Escríbenos también por WhatsApp: te atendemos por este canal.",
     email: tbc("Correo de Arona"),
-    mapsUrl: null,
+    /** Búsqueda en Google Maps con la dirección confirmada. No es una ficha de local verificada. */
+    mapsUrl:
+      "https://www.google.com/maps/search/?api=1&query=Av.+Antonio+Dom%C3%ADnguez+20,+38632+Arona,+Santa+Cruz+de+Tenerife",
     /** El horario es distinto al de Puerto y aún no está confirmado. No rellenar con el de Puerto. */
     openingHours: [],
     hoursLabel: tbc("Horario de Arona"),
@@ -153,6 +158,23 @@ export const storeById = (id: string | null | undefined) => stores.find((store) 
  */
 export function storeBooksOnline(store: Store): boolean {
   return store.agenda === "unica";
+}
+
+/** Enlace tel: con prefijo +34. Null mientras el número siga por confirmar. */
+export function phoneTel(phone: string): string | null {
+  if (isTbc(phone)) return null;
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 9) digits = `34${digits}`;
+  return digits ? `tel:+${digits}` : null;
+}
+
+/** "+34 922 790 337" a partir del número local. Null si aún no está confirmado. */
+export function phoneInternational(phone: string): string | null {
+  if (isTbc(phone)) return null;
+  const trimmed = phone.trim();
+  if (trimmed.startsWith("+")) return trimmed;
+  return `+34 ${trimmed}`;
 }
 
 /** Dirección visible. Si la calle no está confirmada, no se finge una dirección completa. */

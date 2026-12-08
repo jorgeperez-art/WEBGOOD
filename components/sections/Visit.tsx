@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { addressLine, isTbc, site, stores, tbc, type Store } from "@/content/site";
+import { addressLine, isTbc, phoneTel, site, stores, tbc, type Store } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { Tbc } from "@/components/ui/Tbc";
@@ -45,7 +45,11 @@ export function Visit() {
         </div>
         <div className="space-y-14">
           {stores.map((store) => {
-            const wa = whatsappUrl(undefined, store.whatsapp);
+            const wa = whatsappUrl(
+              `Hola, os escribo desde la web de ${site.brand.name}. Me interesa la tienda de ${store.name}.`,
+              store.whatsapp,
+            );
+            const tel = phoneTel(store.phone);
             return (
               <div key={store.id}>
                 <h3 className="text-2xl font-extralight tracking-tight">{store.name}</h3>
@@ -58,7 +62,11 @@ export function Visit() {
                     <div key={label} className="grid gap-1 border-b border-linea py-5 sm:grid-cols-[9rem_1fr]">
                       <dt className="text-xs font-medium uppercase tracking-[0.16em]">{label}</dt>
                       <dd className="text-sm">
-                        {label === "WhatsApp" && wa ? (
+                        {label === "Teléfono" && tel ? (
+                          <a href={tel} className="underline underline-offset-4">
+                            {value}
+                          </a>
+                        ) : label === "WhatsApp" && wa ? (
                           <>
                             <a href={wa} target="_blank" rel="noopener" className="underline underline-offset-4">
                               {value}
@@ -72,15 +80,25 @@ export function Visit() {
                     </div>
                   ))}
                 </dl>
-                {store.mapsUrl ? (
-                  <Button href={store.mapsUrl} variant="line" className="mt-6" target="_blank" rel="noopener">
-                    Cómo llegar
-                  </Button>
-                ) : (
-                  <p className="mt-6 text-sm">
-                    <Tbc value={tbc(`Enlace de Google Maps de ${store.name}`)} />
-                  </p>
-                )}
+                <div className="mt-6 flex flex-wrap gap-3">
+                  {tel && (
+                    <a
+                      href={tel}
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-cobre px-7 py-3 text-[0.8125rem] font-medium uppercase tracking-[0.14em] text-cobre transition-colors duration-300 ease-suave hover:bg-cobre hover:text-papel"
+                    >
+                      Llamar
+                    </a>
+                  )}
+                  {(store.mapsUrl as string | null) ? (
+                    <Button href={store.mapsUrl as string} variant="line" target="_blank" rel="noopener">
+                      Cómo llegar
+                    </Button>
+                  ) : (
+                    <p className="self-center text-sm">
+                      <Tbc value={tbc(`Enlace de Google Maps de ${store.name}`)} />
+                    </p>
+                  )}
+                </div>
                 {isTbc(store.hoursLabel) && (
                   <p className="mt-4 text-sm text-acero">El horario de esta tienda es distinto al de Puerto de la Cruz.</p>
                 )}
