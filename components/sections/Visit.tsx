@@ -1,21 +1,21 @@
 import Image from "next/image";
-import { site } from "@/content/site";
+import { addressLine, isTbc, phoneTel, site, stores, tbc, type Store } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { Tbc } from "@/components/ui/Tbc";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 
-export function Visit() {
-  const { address, phone, whatsapp, email, mapsUrl } = site.contact;
-  const rows: [string, string][] = [
-    ["Dirección", `${address.street}, ${address.postalCode} ${address.city}`],
-    ["Horario de la tienda", site.hoursLabel],
-    ["Consulta del óptico-optometrista", site.bookingLabel],
-    ["Teléfono", phone],
-    ["WhatsApp", whatsapp],
-    ["Email", email],
+function storeRows(store: Store): [string, string][] {
+  return [
+    ["Dirección", addressLine(store)],
+    ["Horario de la tienda", store.hoursLabel],
+    ["Teléfono", store.phone],
+    ["WhatsApp", store.whatsapp],
+    ["Email", store.email],
   ];
+}
 
+export function Visit() {
   return (
     <section id="visitanos" aria-labelledby="visitanos-titulo" className="border-t border-linea bg-papel">
       <div className="mx-auto max-w-7xl px-5 pt-5 md:px-8 md:pt-8">
@@ -28,6 +28,9 @@ export function Visit() {
             className="h-full w-full object-cover"
           />
         </div>
+        {images.areRenders && (
+          <p className="mt-3 text-xs uppercase tracking-[0.16em] text-acero">Imagen del proyecto de interiorismo</p>
+        )}
       </div>
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-[1fr_1.4fr] md:px-8 md:py-24">
         <div>
@@ -35,38 +38,74 @@ export function Visit() {
           <h2 id="visitanos-titulo" className="text-3xl font-extralight tracking-tight md:text-4xl">
             Visítanos
           </h2>
-          <p className="mt-6 max-w-sm text-acero">
-            {address.city}, Tenerife.
+          <p className="mt-6 max-w-sm text-acero">Dos tiendas en Tenerife.</p>
+          <p className="mt-6 max-w-sm text-sm text-acero">
+            Consulta del óptico-optometrista: {site.bookingLabel}
           </p>
-          {mapsUrl ? (
-            <Button href={mapsUrl} variant="line" className="mt-8" target="_blank" rel="noopener">
-              Cómo llegar
-            </Button>
-          ) : (
-            <p className="mt-8 text-sm">
-              <Tbc value="[Enlace de Google Maps por confirmar]" />
-            </p>
-          )}
         </div>
-        <dl className="border-t border-linea">
-          {rows.map(([label, value]) => (
-            <div key={label} className="grid gap-1 border-b border-linea py-5 sm:grid-cols-[9rem_1fr]">
-              <dt className="text-xs font-medium uppercase tracking-[0.16em]">{label}</dt>
-              <dd className="text-sm">
-                {label === "WhatsApp" && whatsappUrl() ? (
-                  <>
-                    <a href={whatsappUrl()!} target="_blank" rel="noopener" className="underline underline-offset-4">
-                      {value}
+        <div className="space-y-14">
+          {stores.map((store) => {
+            const wa = whatsappUrl(
+              `Hola, os escribo desde la web de ${site.brand.name}. Me interesa la tienda de ${store.name}.`,
+              store.whatsapp,
+            );
+            const tel = phoneTel(store.phone);
+            return (
+              <div key={store.id}>
+                <h3 className="text-2xl font-extralight tracking-tight">{store.name}</h3>
+                <p className="mt-2 text-sm text-acero">
+                  {store.offer}
+                  {store.opensLabel ? ` · ${store.opensLabel}` : ""}
+                </p>
+                <dl className="mt-4 border-t border-linea">
+                  {storeRows(store).map(([label, value]) => (
+                    <div key={label} className="grid gap-1 border-b border-linea py-5 sm:grid-cols-[9rem_1fr]">
+                      <dt className="text-xs font-medium uppercase tracking-[0.16em]">{label}</dt>
+                      <dd className="text-sm">
+                        {label === "Teléfono" && tel ? (
+                          <a href={tel} className="underline underline-offset-4">
+                            {value}
+                          </a>
+                        ) : label === "WhatsApp" && wa ? (
+                          <>
+                            <a href={wa} target="_blank" rel="noopener" className="underline underline-offset-4">
+                              {value}
+                            </a>
+                            <span className="mt-1 block text-acero">{store.whatsappLabel}</span>
+                          </>
+                        ) : (
+                          <Tbc value={value} />
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  {tel && (
+                    <a
+                      href={tel}
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-cobre px-7 py-3 text-[0.8125rem] font-medium uppercase tracking-[0.14em] text-cobre transition-colors duration-300 ease-suave hover:bg-cobre hover:text-papel"
+                    >
+                      Llamar
                     </a>
-                    <span className="mt-1 block text-acero">{site.contact.whatsappLabel}</span>
-                  </>
-                ) : (
-                  <Tbc value={value} />
+                  )}
+                  {(store.mapsUrl as string | null) ? (
+                    <Button href={store.mapsUrl as string} variant="line" target="_blank" rel="noopener">
+                      Cómo llegar
+                    </Button>
+                  ) : (
+                    <p className="self-center text-sm">
+                      <Tbc value={tbc(`Enlace de Google Maps de ${store.name}`)} />
+                    </p>
+                  )}
+                </div>
+                {isTbc(store.hoursLabel) && (
+                  <p className="mt-4 text-sm text-acero">El horario de esta tienda es distinto al de Puerto de la Cruz.</p>
                 )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

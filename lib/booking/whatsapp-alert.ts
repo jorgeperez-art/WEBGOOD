@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isTbc, phoneInternational, stores } from "@/content/site";
 
 /**
  * WhatsApp de una reserva nueva hecha en la web, con la conexión UltraMsg y
@@ -90,7 +91,7 @@ async function alertStaff(db: SupabaseClient, appt: Appt, staffIds: string[], se
   const { data: staff } = await db.from("staff").select("phone").in("id", ids);
   const phones = [...new Set((staff ?? []).map((s) => s.phone).filter(Boolean))] as string[];
   const text = [
-    "📅 *Nueva cita* (web)",
+    "📅 *Nueva cita por confirmar* (web)",
     `${prettyDay(appt.date)}, ${hhmm(appt.time_start)}–${hhmm(appt.time_end)}`,
     `Tipo: ${TYPE_LABELS[appt.type] ?? appt.type}`,
     "",
@@ -114,9 +115,13 @@ async function confirmToCustomer(db: SupabaseClient, appt: Appt, send: Send) {
     .insert({ appointment_id: String(appt.id), kind: "confirmacion", chat_id: chatId });
   if (dup) return;
 
+  const tienda = notes.match(/^Tienda:\s*(.+)$/m)?.[1]?.trim() || "Puerto de la Cruz";
+  const store = stores.find((item) => item.name === tienda);
+  const wa =
+    store && !isTbc(store.whatsapp) ? `${store.whatsapp} (${phoneInternational(store.whatsapp)})` : "";
   const body =
-    `Hola${name ? ` ${name}` : ""}, tu cita en *Goodview* está confirmada para el ${prettyDay(appt.date)} a las ${hhmm(appt.time_start)}. ` +
-    "Te esperamos en Calle Blanco nº 1, Puerto de la Cruz. Si necesitas cambiarla, contesta a este mensaje.";
+    `Hola${name ? ` ${name}` : ""}, hemos recibido tu solicitud de cita en *Goodview* ${tienda} para el ${prettyDay(appt.date)} a las ${hhmm(appt.time_start)}. ` +
+    `Todavía no está confirmada: la tienda te la confirmará por WhatsApp${wa ? ` (${wa})` : ""}.`;
   // Queda en el historial del chat para que el asistente sepa de qué cita habla si el cliente contesta.
   await db.from("whatsapp_chats").upsert({ chat_id: chatId, last_message_at: new Date().toISOString() }, { onConflict: "chat_id" });
   await db.from("whatsapp_messages").insert({ chat_id: chatId, role: "asistente", body });

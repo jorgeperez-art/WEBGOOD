@@ -1,16 +1,17 @@
 /**
- * Único archivo de datos del negocio.
+ * Datos del negocio que no son de una tienda concreta (marca, servicios, textos).
+ *
+ * Las tiendas —dirección, teléfono, horario y hueco de sucursal en el ERP—
+ * viven en content/stores.ts. Es el único sitio para rellenar Arona.
  *
  * Regla: no se inventa ningún dato. Lo que falta se marca con `tbc()` y se
- * muestra en la web como "[… por confirmar]" hasta que se rellene aquí.
+ * muestra en la web como "[… por confirmar]" hasta que se rellene.
  */
 
-const TBC_SUFFIX = "por confirmar";
+import { puerto, tbc, type Store } from "./stores";
 
-export const tbc = (label: string) => `[${label} ${TBC_SUFFIX}]`;
-
-export const isTbc = (value: string | null | undefined): boolean =>
-  value == null || value.endsWith(`${TBC_SUFFIX}]`);
+export { tbc, isTbc, stores, storeById, storeBooksOnline, addressLine, phoneTel, phoneInternational } from "./stores";
+export type { Store, StoreId } from "./stores";
 
 /** Un enlace del menú: una sección de la portada, o una página propia si lleva href. */
 export type NavItem = { id: SectionId; label: string; href?: string };
@@ -25,9 +26,9 @@ export const site = {
   /** Textos de "Quiénes somos", sacados del manual de marca. */
   about: {
     short:
-      "goodview, centro óptico en Puerto de la Cruz, Tenerife. Rigor profesional y trato cercano para cuidar tu vista. Reserva tu cita online.",
+      "goodview, centros ópticos en Tenerife: Puerto de la Cruz y Arona. Rigor profesional y trato cercano para cuidar tu vista. Reserva tu cita online.",
     long: [
-      "goodview es un centro óptico en Puerto de la Cruz que une rigor profesional y trato cercano.",
+      "goodview es un centro óptico en Tenerife, con tienda en Puerto de la Cruz y, desde el 9 de diciembre de 2026, en Arona.",
       "En un mundo de pantallas, prisas y estímulos, la vista es uno de nuestros sentidos más exigidos, y cuidarla es también una forma de bienestar.",
       "Por eso ponemos el foco en cada persona. Una óptica actual y técnicamente sólida, con una forma de trabajar cálida, cercana y honesta.",
     ],
@@ -41,33 +42,24 @@ export const site = {
   },
   url: "https://goodview.es",
   locale: "es_ES",
+  /**
+   * Datos de contacto de Puerto de la Cruz. Se mantienen aquí porque el correo
+   * de avisos, el modo demo y el horario de reserva de respaldo siguen siendo
+   * los de esta tienda. Arona está en content/stores.ts.
+   */
   contact: {
-    address: {
-      street: "Calle Blanco, 1",
-      postalCode: "38400",
-      city: "Puerto de la Cruz",
-      region: "Santa Cruz de Tenerife",
-      country: "ES",
-    },
-    geo: null as null | { lat: number; lng: number },
-    phone: "922 31 41 85",
-    /** Confirmado por Jorge (1-12-2026): móvil de la óptica, también atiende por WhatsApp. */
-    whatsapp: "649 27 17 44",
-    whatsappLabel: "Escríbenos también por WhatsApp: te atendemos por este canal.",
-    email: "hola@goodview.es",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calle+Blanco+1,+38400+Puerto+de+la+Cruz" as string | null,
+    address: puerto.address,
+    geo: puerto.geo,
+    phone: puerto.phone,
+    whatsapp: puerto.whatsapp,
+    whatsappLabel: puerto.whatsappLabel,
+    email: puerto.email,
+    mapsUrl: puerto.mapsUrl,
     social: [] as { network: string; url: string }[],
   },
-  /** Horario de apertura (hora de Canarias). También sirve para el JSON-LD y para sembrar opening_hours. */
-  openingHours: [
-    { days: ["Mo", "Tu", "We", "Th", "Fr"], opens: "09:30", closes: "20:30" },
-    { days: ["Sa"], opens: "10:00", closes: "14:00" },
-  ],
-  /**
-   * Texto visible del horario de la tienda. La consulta del óptico va aparte, con
-   * cita previa: sus horas salen de la agenda de la app al reservar.
-   */
-  hoursLabel: "Lunes a viernes 9:30 – 20:30 · Sábados 10:00 – 14:00",
+  /** Horario de la tienda de Puerto. La consulta del óptico sale de la agenda del ERP. */
+  openingHours: puerto.openingHours,
+  hoursLabel: puerto.hoursLabel,
   /** Texto aprobado por Jorge (1-12-2026) para la consulta del óptico-optometrista. */
   bookingLabel: "Solo con cita previa. Reserva tu cita online y elige entre las horas disponibles.",
   /** Servicios confirmados, agrupados para la web. Cada grupo tiene su página en /servicios/[slug]. */
@@ -141,7 +133,7 @@ export const site = {
       ],
     },
   ],
-  /** Motivos de cita: los grupos de servicios más una opción abierta. */
+  /** Motivos de cita: los grupos de servicios más una opción abierta. El taller solo en tiendas que lo tienen. */
   bookingReasons: [
     "Examen visual y salud visual",
     "Gafas y lentes",
@@ -208,3 +200,14 @@ export type Site = typeof site;
 export type ServiceGroup = Site["services"][number];
 
 export const serviceBySlug = (slug: string) => site.services.find((g) => g.slug === slug);
+
+const WORKSHOP_REASON_PREFIX = "Taller";
+
+/** Motivos que esa tienda puede reservar. Arona no ofrece taller ni reparaciones. */
+export function reasonsForStore(store: Store): readonly string[] {
+  return site.bookingReasons.filter((reason) => store.hasWorkshop || !reason.startsWith(WORKSHOP_REASON_PREFIX));
+}
+
+export function isWorkshopReason(reason: string): boolean {
+  return reason.startsWith(WORKSHOP_REASON_PREFIX);
+}

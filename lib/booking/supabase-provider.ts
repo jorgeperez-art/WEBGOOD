@@ -1,12 +1,16 @@
 import "server-only";
-import { site } from "@/content/site";
+import { site, storeById } from "@/content/site";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { freeSlots } from "./slots";
 import { canaryDate, canaryToUtc } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
 
 export const supabaseProvider: BookingProvider = {
-  async getAvailableSlots(date) {
+  async getStoreAvailability(storeId) {
+    return storeById(storeId)?.id === "arona" ? "no-hours" : "weekly";
+  },
+  async getAvailableSlots(date, storeId) {
+    if (storeById(storeId ?? "puerto")?.id === "arona") return [];
     const db = supabaseAdmin();
     const dayStart = canaryToUtc(date, "00:00").toISOString();
     const dayEnd = canaryToUtc(canaryDate(new Date(`${date}T12:00:00Z`), 1), "00:00").toISOString();
@@ -48,7 +52,7 @@ export const supabaseProvider: BookingProvider = {
         name: input.name,
         phone: input.phone,
         email: input.email,
-        notes: input.notes,
+        notes: [`Tienda: ${input.storeName}`, input.notes].filter(Boolean).join("\n") || null,
         consent_at: input.consentAt,
       })
       .select("id")

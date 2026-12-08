@@ -1,5 +1,5 @@
 import "server-only";
-import { site } from "@/content/site";
+import { site, storeById } from "@/content/site";
 import { freeSlots } from "./slots";
 import { SlotTakenError, type BookingProvider } from "./provider";
 import type { OpeningHoursRow, TimeRange } from "./types";
@@ -19,7 +19,11 @@ const hours: OpeningHoursRow[] = site.openingHours.flatMap((h) =>
 const booked: TimeRange[] = [];
 
 export const demoProvider: BookingProvider = {
-  async getAvailableSlots(date) {
+  async getStoreAvailability(storeId) {
+    return storeById(storeId)?.id === "arona" ? "no-hours" : "weekly";
+  },
+  async getAvailableSlots(date, storeId) {
+    if (storeById(storeId ?? "puerto")?.id === "arona") return [];
     return freeSlots({ date, hours, busy: booked, now: new Date(), minNoticeMinutes: site.booking.minNoticeMinutes });
   },
   async createAppointment(input) {

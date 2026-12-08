@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { site } from "@/content/site";
+import { addressLine, site, stores } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { FocalPoint } from "@/components/ui/FocalPoint";
@@ -44,22 +44,28 @@ export function Hero() {
         </div>
       </div>
 
-      <dl className="border-y border-linea bg-papel">
-        <div className="mx-auto grid max-w-7xl gap-4 px-5 py-6 text-sm sm:grid-cols-3 md:px-8">
-          {[
-            ["Ubicación", `${site.contact.address.street} · ${site.contact.address.city}`],
-            ["Horario de la tienda", site.hoursLabel],
-            ["Consulta del óptico-optometrista", site.bookingLabel],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-wrap gap-x-3">
-              <dt className="text-xs font-medium uppercase tracking-[0.16em] text-tinta">{label}</dt>
-              <dd>
-                <Tbc value={value} />
-              </dd>
+      <div className="border-y border-linea bg-papel">
+        <div className="mx-auto grid max-w-7xl gap-6 px-5 py-6 text-sm md:grid-cols-2 md:px-8">
+          {stores.map((store) => (
+            <div key={store.id}>
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-tinta">{store.name}</p>
+              <p className="mt-2">
+                <Tbc value={addressLine(store)} />
+              </p>
+              <p className="mt-1 text-acero">
+                <Tbc value={store.hoursLabel} />
+              </p>
+              <p className="mt-1 text-acero">
+                {store.offer}
+                {store.opensLabel ? ` · ${store.opensLabel}` : ""}
+              </p>
             </div>
           ))}
         </div>
-      </dl>
+        <p className="mx-auto max-w-7xl px-5 pb-6 text-sm text-acero md:px-8">
+          Consulta del óptico-optometrista: {site.bookingLabel}
+        </p>
+      </div>
     </section>
   );
 }

@@ -11,6 +11,9 @@ export type OpeningHoursRow = {
 export type TimeRange = { startsAt: string; endsAt: string };
 
 export type AppointmentInput = {
+  /** Id de content/stores.ts ("puerto" | "arona"). */
+  storeId: string;
+  storeName: string;
   reason: string;
   startsAt: string;
   endsAt: string;

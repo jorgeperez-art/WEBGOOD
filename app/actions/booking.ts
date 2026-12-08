@@ -1,6 +1,6 @@
 "use server";
 
-import { site } from "@/content/site";
+import { reasonsForStore, site, storeBooksOnline, storeById } from "@/content/site";
 import { BookingNotConfiguredError, SlotTakenError, getBookingProvider } from "@/lib/booking/provider";
 import { appointmentSchema, dateSchema, type FieldErrors } from "@/lib/booking/schema";
 import { canaryDate } from "@/lib/booking/time";
@@ -10,7 +10,14 @@ import { isRateLimited } from "@/lib/rate-limit";
 
 export type SlotsResult = { ok: true; slots: Slot[] } | { ok: false; error: string };
 
-export async function getSlotsAction(date: string): Promise<SlotsResult> {
+export async function getSlotsAction(date: string, storeId: string): Promise<SlotsResult> {
+  const store = storeById(storeId);
+  if (!store) return { ok: false, error: "Elige una tienda" };
+  // Arona (u otra tienda sin sucursal en el ERP) no lee la agenda de Puerto.
+  if (!storeBooksOnline(store)) {
+    return { ok: false, error: "La reserva online de esta tienda aún no está disponible." };
+  }
+
   const parsed = dateSchema.safeParse(date);
   const today = canaryDate(new Date());
   const last = canaryDate(new Date(), site.booking.daysAhead);
@@ -18,7 +25,10 @@ export async function getSlotsAction(date: string): Promise<SlotsResult> {
 
   try {
     const provider = await getBookingProvider();
-    return { ok: true, slots: await provider.getAvailableSlots(date) };
+    if ((await provider.getStoreAvailability?.(store.id)) === "no-hours") {
+      return { ok: false, error: "Esta tienda aún no tiene horas. Escríbenos por WhatsApp." };
+    }
+    return { ok: true, slots: await provider.getAvailableSlots(date, store.id) };
   } catch (error) {
     console.error("[reservas] franjas", error);
     return { ok: false, error: "No hemos podido cargar las horas. Llámanos o inténtalo en unos minutos." };
@@ -26,22 +36,37 @@ export async function getSlotsAction(date: string): Promise<SlotsResult> {
 }
 
 /** Días de la semana con horario de reserva (0 = lunes), o null si hay que usar los de site.ts. */
-export async function getOpenWeekdaysAction(): Promise<number[] | null> {
+export async function getOpenWeekdaysAction(storeId = "puerto"): Promise<number[] | null> {
   try {
     const provider = await getBookingProvider();
-    return provider.getOpenWeekdays ? await provider.getOpenWeekdays() : null;
+    return provider.getOpenWeekdays ? await provider.getOpenWeekdays(storeId) : null;
   } catch (error) {
     console.error("[reservas] días abiertos", error);
     return null;
   }
 }
 
+export type StoreAvailabilityResult = "shifts" | "weekly" | "no-hours";
+
+/** Cómo tiene la agenda esa tienda. Arona sin turnos es "no-hours". */
+export async function getStoreAvailabilityAction(storeId: string): Promise<StoreAvailabilityResult> {
+  const store = storeById(storeId);
+  if (!store || !storeBooksOnline(store)) return "no-hours";
+  try {
+    const provider = await getBookingProvider();
+    return (await provider.getStoreAvailability?.(store.id)) ?? "weekly";
+  } catch (error) {
+    console.error("[reservas] disponibilidad", error);
+    return store.id === "puerto" ? "weekly" : "no-hours";
+  }
+}
+
 /** Días concretos con citas si la agenda va por turnos (próximos días de reserva), o null. */
-export async function getOpenDatesAction(): Promise<string[] | null> {
+export async function getOpenDatesAction(storeId = "puerto"): Promise<string[] | null> {
   try {
     const provider = await getBookingProvider();
     if (!provider.getOpenDates) return null;
-    return await provider.getOpenDates(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead));
+    return await provider.getOpenDates(canaryDate(new Date()), canaryDate(new Date(), site.booking.daysAhead), storeId);
   } catch (error) {
     console.error("[reservas] días con turno", error);
     return null;
@@ -51,12 +76,12 @@ export async function getOpenDatesAction(): Promise<string[] | null> {
 export type BookingState =
   | { status: "idle" }
   | { status: "error"; errors: FieldErrors; values?: Record<string, string> }
-  | { status: "ok"; startsAt: string; reason: string; name: string; emailed: boolean };
+  | { status: "ok"; startsAt: string; reason: string; name: string; storeName: string; emailed: boolean };
 
 export async function createAppointmentAction(_prev: BookingState, formData: FormData): Promise<BookingState> {
   // Honeypot: los bots rellenan el campo oculto. Fingimos éxito para no darles pistas.
   if (String(formData.get("website") ?? "") !== "") {
-    return { status: "ok", startsAt: String(formData.get("startsAt") ?? ""), reason: "", name: "", emailed: true };
+    return { status: "ok", startsAt: String(formData.get("startsAt") ?? ""), reason: "", name: "", storeName: "", emailed: true };
   }
 
   // Si el límite no se puede comprobar, la reserva sigue: es una protección, no un requisito.
@@ -86,11 +111,21 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
   }
 
   const v = parsed.data;
-  if (!site.bookingReasons.includes(v.reason)) {
+  const store = storeById(v.storeId);
+  if (!store) return { status: "error", errors: { storeId: "Elige una tienda" } };
+  if (!storeBooksOnline(store)) {
+    return {
+      status: "error",
+      errors: { form: "La reserva online de esta tienda aún no está disponible." },
+    };
+  }
+  if (!reasonsForStore(store).includes(v.reason)) {
     return { status: "error", errors: { reason: "Elige un motivo de la lista" } };
   }
 
   const appointment = {
+    storeId: store.id,
+    storeName: store.name,
     reason: v.reason,
     startsAt: v.startsAt,
     endsAt: v.endsAt,
@@ -103,9 +138,15 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
 
   try {
     const provider = await getBookingProvider();
-    // La franja tiene que seguir libre: se comprueba otra vez en el servidor.
+    if ((await provider.getStoreAvailability?.(store.id)) === "no-hours") {
+      return {
+        status: "error",
+        errors: { form: "Esta tienda aún no tiene horas. Escríbenos por WhatsApp." },
+      };
+    }
+    // La franja tiene que seguir libre en ESA tienda: se comprueba otra vez en el servidor.
     const date = canaryDate(new Date(v.startsAt));
-    const free = await provider.getAvailableSlots(date);
+    const free = await provider.getAvailableSlots(date, store.id);
     if (!free.some((s) => s.startsAt === v.startsAt && s.endsAt === v.endsAt)) throw new SlotTakenError();
     await provider.createAppointment(appointment);
   } catch (error) {
@@ -121,5 +162,5 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
   }
 
   const emailed = await sendBookingEmails(appointment);
-  return { status: "ok", startsAt: v.startsAt, reason: v.reason, name: v.name, emailed };
+  return { status: "ok", startsAt: v.startsAt, reason: v.reason, name: v.name, storeName: store.name, emailed };
 }

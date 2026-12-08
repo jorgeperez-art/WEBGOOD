@@ -14,10 +14,10 @@ export async function Novedades() {
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
         <div className="grid gap-6 md:grid-cols-2 md:items-end">
           <h2 id="novedades-titulo" className="text-3xl font-extralight tracking-tight md:text-4xl">
-            Recién llegadas a la tienda
+            Recién llegadas a Puerto de la Cruz
           </h2>
           <p className="max-w-md text-acero md:justify-self-end">
-            Las monturas nuevas que vamos recibiendo. Ven a probártelas o pregúntanos por ellas.
+            Las monturas nuevas de la tienda de Puerto de la Cruz. Ven a probártelas o pregúntanos por ellas.
           </p>
         </div>
         <ul className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6">

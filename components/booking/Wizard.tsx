@@ -6,13 +6,16 @@ import {
   getOpenDatesAction,
   getOpenWeekdaysAction,
   getSlotsAction,
+  getStoreAvailabilityAction,
   type BookingState,
 } from "@/app/actions/booking";
-import { isTbc, site } from "@/content/site";
+import { isTbc, phoneInternational, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { whatsappUrl } from "@/components/ui/WhatsApp";
+import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
 
-const STEPS = ["Motivo", "Día y hora", "Tus datos", "Confirmación"] as const;
+const STEPS = ["Tienda", "Motivo", "Día y hora", "Tus datos", "Confirmación"] as const;
 const dayIndex: Record<string, number> = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
 const siteWeekdays = new Set(site.openingHours.flatMap((h) => h.days.map((d) => dayIndex[d])));
 
@@ -29,22 +32,42 @@ const input =
 
 export function Wizard() {
   const [step, setStep] = useState(0);
+  const [storeId, setStoreId] = useState("");
   const [reason, setReason] = useState("");
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<Slot | null>(null);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [slotsError, setSlotsError] = useState("");
   const [loadingSlots, startLoading] = useTransition();
+  const [agendaNote, setAgendaNote] = useState<null | "no-hours">(null);
+
+  const store = stores.find((item) => item.id === storeId) ?? null;
+  const reasons = store ? reasonsForStore(store) : [];
 
   // Días abiertos dentro del margen de reserva, en hora de Canarias. Se calculan al pasar
-  // al paso 2 (no al renderizar), para no fijar "hoy" en la página prerenderizada.
+  // al paso del calendario (no al renderizar), para no fijar "hoy" en la página prerenderizada.
   const [days, setDays] = useState<string[]>([]);
   const [loadingDays, startLoadingDays] = useTransition();
   const goToDays = () => {
-    setStep(1);
+    setStep(2);
+    if (!store || !storeBooksOnline(store)) {
+      setAgendaNote("no-hours");
+      setDays([]);
+      setDate("");
+      setSlot(null);
+      return;
+    }
+    setAgendaNote(null);
+    const chosen = store.id;
     startLoadingDays(async () => {
+      const availability = await getStoreAvailabilityAction(chosen);
+      if (availability === "no-hours") {
+        setAgendaNote("no-hours");
+        setDays([]);
+        return;
+      }
       // Si la agenda va por turnos, solo los días con algún óptico de turno.
-      const [dates, fromAgenda] = await Promise.all([getOpenDatesAction(), getOpenWeekdaysAction()]);
+      const [dates, fromAgenda] = await Promise.all([getOpenDatesAction(chosen), getOpenWeekdaysAction(chosen)]);
       const now = new Date();
       const ahead = Array.from({ length: site.booking.daysAhead + 1 }, (_, i) => canaryDate(now, i));
       if (dates) {
@@ -52,21 +75,32 @@ export function Wizard() {
         setDays(ahead.filter((d) => withShift.has(d)));
         return;
       }
-      // Si no, los días con horario salen de la agenda; si no responde, los de site.ts.
+      // Si no, los días con horario salen de la agenda; si no responde, los de site.ts (Puerto).
       const open = fromAgenda ? new Set(fromAgenda) : siteWeekdays;
       setDays(ahead.filter((d) => open.has(weekdayOf(d))));
     });
   };
 
   const loadSlots = (d: string) => {
+    if (!store || !storeBooksOnline(store)) return;
     setDate(d);
     setSlot(null);
     setSlotsError("");
     startLoading(async () => {
-      const res = await getSlotsAction(d);
+      const res = await getSlotsAction(d, store.id);
       setSlots(res.ok ? res.slots : []);
       if (!res.ok) setSlotsError(res.error);
     });
+  };
+
+  const chooseStore = (id: string) => {
+    const next = stores.find((item) => item.id === id);
+    setStoreId(id);
+    setFloatingWhatsAppStore(id);
+    setDate("");
+    setSlot(null);
+    setSlots(null);
+    if (next && !next.hasWorkshop && reason.startsWith("Taller")) setReason("");
   };
 
   const [state, formAction, sending] = useActionState<BookingState, FormData>(
@@ -74,8 +108,8 @@ export function Wizard() {
       const result = await createAppointmentAction(prev, formData);
       // Si la hora se ha ocupado mientras tanto, volvemos a elegirla con las franjas al día.
       if (result.status === "error" && result.errors.startsAt) {
-        setStep(1);
-        loadSlots(date);
+        setStep(2);
+        if (store) loadSlots(date);
       }
       return result;
     },
@@ -86,7 +120,8 @@ export function Wizard() {
   // Lo que escribió la persona, para no vaciar el formulario si hay un error.
   const values = state.status === "error" ? (state.values ?? {}) : {};
   const hasFieldErrors = Object.keys(errors).some((k) => k !== "form");
-  const current = state.status === "ok" ? 3 : step;
+  const current = state.status === "ok" ? 4 : step;
+  const confirmedStore = state.status === "ok" ? state.storeName : store?.name;
 
   return (
     <div className="rounded-foto border border-linea bg-papel p-6 md:p-8">
@@ -103,14 +138,54 @@ export function Wizard() {
         ))}
       </ol>
       <div className="mt-6 h-px bg-linea" aria-hidden="true">
-        <div className="h-px bg-cobre transition-all duration-500 ease-suave" style={{ width: `${(current / 3) * 100}%` }} />
+        <div
+          className="h-px bg-cobre transition-all duration-500 ease-suave"
+          style={{ width: `${(current / 4) * 100}%` }}
+        />
       </div>
+
+      {store && current < 4 && (
+        <p className="mt-6 text-sm">
+          Tienda: <span className="font-medium">{store.name}</span>
+          <span className="text-acero"> · {store.offer}</span>
+        </p>
+      )}
 
       {current === 0 && (
         <fieldset className="mt-8 min-w-0">
-          <legend className="text-lg font-normal">¿Para qué quieres la cita?</legend>
+          <legend className="text-lg font-normal">¿En qué tienda quieres la cita?</legend>
           <div className="mt-5 flex flex-wrap gap-2">
-            {site.bookingReasons.map((r) => (
+            {stores.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={storeId === item.id}
+                onClick={() => chooseStore(item.id)}
+                className={`${chip} border-linea text-left`}
+              >
+                <span className="block">{item.name}</span>
+                <span className={`mt-1 block text-xs ${storeId === item.id ? "" : "text-acero"}`}>{item.offer}</span>
+                {item.opensLabel && (
+                  <span className={`mt-1 block text-xs ${storeId === item.id ? "" : "text-acero"}`}>{item.opensLabel}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {store && !storeBooksOnline(store) && (
+            <p className="mt-5 max-w-md text-sm text-acero">
+              La reserva online de {store.name} se abrirá cuando su horario esté en la agenda. Hasta entonces esta
+              tienda no tiene horas para elegir. Los datos que ya tenemos están en Visítanos.
+            </p>
+          )}
+          <Nav next={() => setStep(1)} canNext={!!store} />
+        </fieldset>
+      )}
+
+      {current === 1 && store && (
+        <fieldset className="mt-8 min-w-0">
+          <legend className="text-lg font-normal">¿Para qué quieres la cita en {store.name}?</legend>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {reasons.map((r) => (
               <button
                 key={r}
                 type="button"
@@ -122,68 +197,75 @@ export function Wizard() {
               </button>
             ))}
           </div>
-          <Nav next={goToDays} canNext={!!reason} />
+          <Nav back={() => setStep(0)} next={goToDays} canNext={!!reason} />
         </fieldset>
       )}
 
-      {current === 1 && (
+      {current === 2 && (
         <fieldset className="mt-8 min-w-0">
-          <legend className="text-lg font-normal">Elige día y hora</legend>
-          <div className="-mx-6 mt-5 flex gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:thin] md:-mx-8 md:px-8">
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={date === d}
-                onClick={() => loadSlots(d)}
-                className={`${chip} shrink-0 border-linea capitalize`}
-              >
-                {dayLabel.format(noon(d))}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-6 min-h-24" aria-live="polite">
-            {!date && loadingDays && <p className="text-sm text-acero">Buscando días disponibles…</p>}
-            {!date && !loadingDays && days.length === 0 && (
-              <p className="text-sm text-acero">Ahora mismo no hay días con cita online. Llámanos y te buscamos hueco.</p>
-            )}
-            {!date && !loadingDays && days.length > 0 && (
-              <p className="text-sm text-acero">Elige un día para ver las horas libres.</p>
-            )}
-            {date && loadingSlots && <p className="text-sm text-acero">Buscando horas libres…</p>}
-            {date && !loadingSlots && slotsError && <p className="text-sm text-cobre">{slotsError}</p>}
-            {date && !loadingSlots && slots?.length === 0 && !slotsError && (
-              <p className="text-sm text-acero">No quedan horas libres ese día. Prueba con otro.</p>
-            )}
-            {date && !loadingSlots && !!slots?.length && (
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                {slots.map((s) => (
+          <legend className="text-lg font-normal">Elige día y hora{store ? ` en ${store.name}` : ""}</legend>
+          {agendaNote === "no-hours" ? (
+            <NoHours storeName={store?.name ?? "Esta tienda"} whatsapp={store?.whatsapp} />
+          ) : (
+            <>
+              <div className="-mx-6 mt-5 flex gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:thin] md:-mx-8 md:px-8">
+                {days.map((d) => (
                   <button
-                    key={s.startsAt}
+                    key={d}
                     type="button"
-                    aria-pressed={slot?.startsAt === s.startsAt}
-                    onClick={() => setSlot(s)}
-                    className={`${chip} border-linea tabular-nums`}
+                    aria-pressed={date === d}
+                    onClick={() => loadSlots(d)}
+                    className={`${chip} shrink-0 border-linea capitalize`}
                   >
-                    {timeLabel.format(new Date(s.startsAt))}
+                    {dayLabel.format(noon(d))}
                   </button>
                 ))}
               </div>
-            )}
-            {errors.startsAt && <p className="mt-3 text-sm text-cobre">{errors.startsAt}</p>}
-          </div>
-          <Nav back={() => setStep(0)} next={() => setStep(2)} canNext={!!slot} />
+
+              <div className="mt-6 min-h-24" aria-live="polite">
+                {!date && loadingDays && <p className="text-sm text-acero">Buscando días disponibles…</p>}
+                {!date && !loadingDays && days.length === 0 && (
+                  <p className="text-sm text-acero">Ahora mismo no hay días con cita online. Llámanos y te buscamos hueco.</p>
+                )}
+                {!date && !loadingDays && days.length > 0 && (
+                  <p className="text-sm text-acero">Elige un día para ver las horas libres.</p>
+                )}
+                {date && loadingSlots && <p className="text-sm text-acero">Buscando horas libres…</p>}
+                {date && !loadingSlots && slotsError && <p className="text-sm text-cobre">{slotsError}</p>}
+                {date && !loadingSlots && slots?.length === 0 && !slotsError && (
+                  <p className="text-sm text-acero">No quedan horas libres ese día. Prueba con otro.</p>
+                )}
+                {date && !loadingSlots && !!slots?.length && (
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                    {slots.map((s) => (
+                      <button
+                        key={s.startsAt}
+                        type="button"
+                        aria-pressed={slot?.startsAt === s.startsAt}
+                        onClick={() => setSlot(s)}
+                        className={`${chip} border-linea tabular-nums`}
+                      >
+                        {timeLabel.format(new Date(s.startsAt))}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {errors.startsAt && <p className="mt-3 text-sm text-cobre">{errors.startsAt}</p>}
+              </div>
+            </>
+          )}
+          <Nav back={() => setStep(1)} next={() => setStep(3)} canNext={!!slot && agendaNote !== "no-hours"} />
         </fieldset>
       )}
 
-      {current === 2 && slot && (
+      {current === 3 && slot && store && (
         <form action={formAction} className="mt-8" noValidate>
           <p className="text-lg font-normal">Tus datos</p>
           <p className="mt-1 text-sm text-acero first-letter:uppercase">
-            {longLabel.format(new Date(slot.startsAt))} · {reason}
+            {store.name} · {longLabel.format(new Date(slot.startsAt))} · {reason}
           </p>
 
+          <input type="hidden" name="storeId" value={store.id} />
           <input type="hidden" name="reason" value={reason} />
           <input type="hidden" name="startsAt" value={slot.startsAt} />
           <input type="hidden" name="endsAt" value={slot.endsAt} />
@@ -220,7 +302,7 @@ export function Wizard() {
               <a href="/privacidad" className="text-tinta underline decoration-arena underline-offset-4">
                 política de privacidad
               </a>{" "}
-              y acepto que {site.legal.name} use mis datos para gestionar la cita.
+              y acepto que {site.legal.name} use mis datos para gestionar la cita en {store.name}.
             </span>
           </label>
           {errors.consent && <p className="mt-2 text-sm text-cobre">{errors.consent}</p>}
@@ -230,24 +312,62 @@ export function Wizard() {
             </p>
           )}
 
-          <Nav back={() => setStep(1)} submit sending={sending} />
+          <Nav back={() => setStep(2)} submit sending={sending} />
         </form>
       )}
 
       {state.status === "ok" && (
         <div className="mt-8" role="status">
           <p className="text-2xl font-extralight">Solicitud recibida{state.name ? `, ${state.name}` : ""}.</p>
+          <p className="mt-3 text-lg font-normal">Tienda: {confirmedStore}</p>
           <p className="mt-3 text-acero first-letter:uppercase">
             {longLabel.format(new Date(state.startsAt))}
             {state.reason ? ` · ${state.reason}` : ""}
           </p>
           <p className="mt-6 max-w-md text-sm text-acero">
             {state.emailed && "Te hemos enviado un email con los detalles. "}
-            Te escribiremos para confirmar la cita. Si necesitas cambiarla, llámanos al {site.contact.phone}.
+            La cita está solicitada y todavía no está confirmada.
+            {confirmedStore ? ` ${confirmedStore}` : " La tienda"} te la confirmará por WhatsApp
+            {store && !isTbc(store.whatsapp) ? (
+              <>
+                :{" "}
+                <a
+                  href={whatsappUrl(
+                    `Hola, he pedido cita en la tienda de ${store.name} y quería confirmarla.`,
+                    store.whatsapp,
+                  )!}
+                  target="_blank"
+                  rel="noopener"
+                  className="text-tinta underline underline-offset-4"
+                >
+                  {store.whatsapp} ({phoneInternational(store.whatsapp)})
+                </a>
+                .
+              </>
+            ) : (
+              "."
+            )}
           </p>
         </div>
       )}
     </div>
+  );
+}
+
+function NoHours({ storeName, whatsapp }: { storeName: string; whatsapp?: string }) {
+  const href = whatsapp && !isTbc(whatsapp) ? whatsappUrl(`Hola, quiero pedir cita en la tienda de ${storeName}.`, whatsapp) : null;
+  return (
+    <p className="mt-5 max-w-md text-sm text-acero">
+      {storeName} aún no tiene horas para reservar por aquí. Escríbenos por WhatsApp y te buscamos un hueco.
+      {href && whatsapp ? (
+        <>
+          {" "}
+          <a href={href} target="_blank" rel="noopener" className="text-tinta underline underline-offset-4">
+            {whatsapp} ({phoneInternational(whatsapp)})
+          </a>
+        </>
+      ) : null}
+    </p>
   );
 }
 
