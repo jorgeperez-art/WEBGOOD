@@ -49,6 +49,11 @@ function opticianNode(store: Store) {
       addressRegion: address.region,
       addressCountry: address.country,
     },
+    identifier: {
+      "@type": "PropertyValue",
+      name: "Número de registro sanitario",
+      value: store.sanitaryRegistry,
+    },
     ...(geo ? { geo: { "@type": "GeoCoordinates", latitude: geo.lat, longitude: geo.lng } } : {}),
     ...(openingHours.length > 0 && !isTbc(hoursLabel)
       ? {
