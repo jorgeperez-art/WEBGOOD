@@ -10,7 +10,17 @@
 
 import { puerto, tbc, type Store } from "./stores";
 
-export { tbc, isTbc, stores, storeById, storeBooksOnline, addressLine, phoneTel, phoneInternational } from "./stores";
+export {
+  tbc,
+  isTbc,
+  stores,
+  storeById,
+  storeBooksOnline,
+  addressLine,
+  sanitaryRegistryLine,
+  phoneTel,
+  phoneInternational,
+} from "./stores";
 export type { Store, StoreId } from "./stores";
 
 /** Un enlace del menú: una sección de la portada, o una página propia si lleva href. */

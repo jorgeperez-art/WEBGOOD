@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addressLine, site, stores } from "@/content/site";
+import { addressLine, sanitaryRegistryLine, site, stores } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
 import { Tbc } from "@/components/ui/Tbc";
 
@@ -20,6 +20,7 @@ export function Footer() {
                 </Link>
                 <p className="mt-1 text-sm text-acero">
                   <Tbc value={addressLine(store)} />
+                  <span className="mt-1 block">{sanitaryRegistryLine(store)}</span>
                 </p>
               </li>
             ))}

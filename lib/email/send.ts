@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { isTbc, phoneInternational, site, storeById } from "@/content/site";
-import { addressLine } from "@/content/stores";
+import { addressLine, sanitaryRegistryLine } from "@/content/stores";
 import type { AppointmentInput } from "@/lib/booking/types";
 import { TIME_ZONE } from "@/lib/booking/time";
 
@@ -36,6 +36,7 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
   const store = storeById(appt.storeId);
   const storeName = store?.name ?? appt.storeName;
   const direccion = store && !isTbc(store.address.street) ? addressLine(store) : storeName;
+  const registro = store && !isTbc(store.address.street) ? sanitaryRegistryLine(store) : "";
   const phone = store && !isTbc(store.phone) ? store.phone : "";
   const whatsapp = store && !isTbc(store.whatsapp) ? `${store.whatsapp} (${phoneInternational(store.whatsapp)})` : "";
 
@@ -59,6 +60,7 @@ export async function sendBookingEmails(appt: AppointmentInput): Promise<boolean
         `${site.brand.name} · ${site.brand.descriptor}`,
         `Tienda: ${storeName}`,
         direccion,
+        ...(registro ? [registro] : []),
         ...(phone ? [phone] : []),
       ].join("\n"),
     }),

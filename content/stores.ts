@@ -10,6 +10,7 @@
  * Teléfono confirmado (8-12-2026): 922 790 337. No es WhatsApp.
  * WhatsApp confirmado (8-12-2026): 689 093 755 (wa.me/34689093755). Es otro número.
  * Horario confirmado: lunes a viernes 9:30–13:00 y 16:30–20:00; sábados 9:00–13:30; domingos cerrado.
+ * Registro sanitario confirmado: Puerto de la Cruz 9974, Arona 1443.
  * Siguen sin confirmar:
  * - geo (latitud y longitud), si se quiere el mapa preciso
  * - email (solo si Arona tiene un correo propio; no copiar el de Puerto sin confirmarlo)
@@ -48,6 +49,8 @@ export type Store = {
     region: string;
     country: string;
   };
+  /** Número de registro sanitario del centro. */
+  sanitaryRegistry: string;
   geo: null | { lat: number; lng: number };
   phone: string;
   whatsapp: string;
@@ -82,6 +85,7 @@ export const stores = [
       region: "Santa Cruz de Tenerife",
       country: "ES",
     },
+    sanitaryRegistry: "9974",
     geo: null,
     phone: "922 31 41 85",
     /** Confirmado por Jorge (1-12-2026): móvil de la óptica, también atiende por WhatsApp. */
@@ -114,6 +118,7 @@ export const stores = [
       region: "Santa Cruz de Tenerife",
       country: "ES",
     },
+    sanitaryRegistry: "1443",
     geo: null,
     /** Confirmado por Jorge (8-12-2026). Fijo de la tienda. No es WhatsApp. */
     phone: "922 790 337",
@@ -170,4 +175,9 @@ export function addressLine(store: Store): string {
   const { street, postalCode, city } = store.address;
   if (isTbc(street)) return `${street} · ${city}`;
   return `${street}, ${postalCode} ${city}`;
+}
+
+/** Texto del registro sanitario, para ponerlo junto a la dirección. */
+export function sanitaryRegistryLine(store: Pick<Store, "sanitaryRegistry">): string {
+  return `N.º de registro sanitario: ${store.sanitaryRegistry}`;
 }
