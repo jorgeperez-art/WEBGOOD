@@ -6,6 +6,8 @@ import { MobileNav } from "@/components/layout/MobileNav";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { Footer } from "@/components/layout/Footer";
 import { OpticianJsonLd } from "@/lib/seo/json-ld";
+import { CookieBanner } from "@/components/analytics/CookieBanner";
+import { AdsPixel } from "@/components/analytics/AdsPixel";
 import "./globals.css";
 
 const fustat = Fustat({
@@ -55,6 +57,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Footer />
         <MobileNav />
         <WhatsAppButton />
+        <AdsPixel />
+        <CookieBanner />
       </body>
     </html>
   );

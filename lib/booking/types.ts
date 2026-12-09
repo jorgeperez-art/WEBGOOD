@@ -1,3 +1,5 @@
+import type { Attribution } from "./attribution";
+
 export type Slot = { startsAt: string; endsAt: string };
 
 export type OpeningHoursRow = {
@@ -22,4 +24,6 @@ export type AppointmentInput = {
   email: string;
   notes: string | null;
   consentAt: string;
+  /** Origen de la reserva (utm_*). Opcional. */
+  attribution?: Attribution;
 };

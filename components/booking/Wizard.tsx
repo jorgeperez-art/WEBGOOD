@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import {
   createAppointmentAction,
   getOpenDatesAction,
@@ -10,6 +10,8 @@ import {
   type BookingState,
 } from "@/app/actions/booking";
 import { isTbc, phoneInternational, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
+import { trackBookingConversion } from "@/lib/analytics/ads";
+import { appendAttribution } from "@/components/booking/attribution-client";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
@@ -30,10 +32,20 @@ const chip =
 const input =
   "mt-2 w-full rounded-2xl border border-linea bg-papel px-4 py-3 text-base text-tinta outline-none transition-colors focus:border-cobre";
 
-export function Wizard() {
-  const [step, setStep] = useState(0);
-  const [storeId, setStoreId] = useState("");
-  const [reason, setReason] = useState("");
+type WizardProps = {
+  /** Landing de campaña: tienda ya elegida (id de content/stores.ts). */
+  initialStoreId?: string;
+  /** Motivo ya elegido (opcional, lo decide la campaña); solo se aplica si la tienda lo ofrece. */
+  initialReason?: string;
+};
+
+export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
+  const preset = stores.find((item) => item.id === initialStoreId);
+  const presetReason = preset && initialReason && reasonsForStore(preset).includes(initialReason) ? initialReason : "";
+  // Con tienda y motivo ya elegidos se salta directo a "Día y hora".
+  const [step, setStep] = useState(preset ? (presetReason ? 2 : 1) : 0);
+  const [storeId, setStoreId] = useState(preset?.id ?? "");
+  const [reason, setReason] = useState(presetReason);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<Slot | null>(null);
   const [slots, setSlots] = useState<Slot[] | null>(null);
@@ -58,7 +70,11 @@ export function Wizard() {
       return;
     }
     setAgendaNote(null);
-    const chosen = store.id;
+    loadDays(store.id);
+  };
+
+  /** Busca los días con cita de esa tienda. */
+  function loadDays(chosen: string) {
     startLoadingDays(async () => {
       const availability = await getStoreAvailabilityAction(chosen);
       if (availability === "no-hours") {
@@ -79,7 +95,16 @@ export function Wizard() {
       const open = fromAgenda ? new Set(fromAgenda) : siteWeekdays;
       setDays(ahead.filter((d) => open.has(weekdayOf(d))));
     });
-  };
+  }
+
+  // Landing de campaña: carga los días de la tienda elegida y apunta el WhatsApp flotante a ella.
+  useEffect(() => {
+    if (!preset) return;
+    setFloatingWhatsAppStore(preset.id);
+    if (presetReason && storeBooksOnline(preset)) loadDays(preset.id);
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const loadSlots = (d: string) => {
     if (!store || !storeBooksOnline(store)) return;
@@ -105,7 +130,10 @@ export function Wizard() {
 
   const [state, formAction, sending] = useActionState<BookingState, FormData>(
     async (prev, formData) => {
+      appendAttribution(formData);
       const result = await createAppointmentAction(prev, formData);
+      // Conversión para Meta. El aviso falso de los bots (sin nombre) no cuenta.
+      if (result.status === "ok" && result.name) trackBookingConversion(result.storeName);
       // Si la hora se ha ocupado mientras tanto, volvemos a elegirla con las franjas al día.
       if (result.status === "error" && result.errors.startsAt) {
         setStep(2);

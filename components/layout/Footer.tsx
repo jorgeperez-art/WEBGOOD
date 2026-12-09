@@ -2,6 +2,7 @@ import Link from "next/link";
 import { addressLine, site, stores } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
 import { Tbc } from "@/components/ui/Tbc";
+import { CookieSettingsLink } from "@/components/analytics/CookieBanner";
 
 export function Footer() {
   return (
@@ -46,6 +47,9 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <CookieSettingsLink />
+              </li>
             </ul>
           </nav>
         </div>

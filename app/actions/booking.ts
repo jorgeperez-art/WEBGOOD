@@ -2,6 +2,7 @@
 
 import { reasonsForStore, site, storeBooksOnline, storeById } from "@/content/site";
 import { BookingNotConfiguredError, SlotTakenError, getBookingProvider } from "@/lib/booking/provider";
+import { cleanAttribution } from "@/lib/booking/attribution";
 import { appointmentSchema, dateSchema, type FieldErrors } from "@/lib/booking/schema";
 import { canaryDate } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
@@ -134,6 +135,7 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
     email: v.email,
     notes: v.notes || null,
     consentAt: new Date().toISOString(),
+    attribution: cleanAttribution(Object.fromEntries(formData)),
   };
 
   try {

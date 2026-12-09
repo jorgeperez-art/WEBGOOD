@@ -1,6 +1,7 @@
 import "server-only";
 import { site, storeById } from "@/content/site";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { attributionNote } from "./attribution";
 import { freeSlots } from "./slots";
 import { canaryDate, canaryToUtc } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
@@ -52,7 +53,7 @@ export const supabaseProvider: BookingProvider = {
         name: input.name,
         phone: input.phone,
         email: input.email,
-        notes: [`Tienda: ${input.storeName}`, input.notes].filter(Boolean).join("\n") || null,
+        notes: [`Tienda: ${input.storeName}`, attributionNote(input.attribution), input.notes].filter(Boolean).join("\n") || null,
         consent_at: input.consentAt,
       })
       .select("id")

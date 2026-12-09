@@ -7,6 +7,7 @@ import { canaryDate, canaryToUtc, wallTime, weekdayOf } from "./time";
 import { SlotTakenError, type BookingProvider } from "./provider";
 import { notifyBookingWhatsApp } from "./whatsapp-alert";
 import { freeStaff, type Shift } from "./shifts";
+import { ATTRIBUTION_FIELDS, attributionNote } from "./attribution";
 import type { OpeningHoursRow } from "./types";
 
 /**
@@ -101,6 +102,8 @@ export async function erpHours(): Promise<{ hours: OpeningHoursRow[]; source: "e
 /** Motivo de la web → tipo de cita de la app. */
 const TYPES: Record<string, string> = {
   "Exámenes y salud visual": "revision",
+  // Es el motivo que ofrece el formulario (content/site.ts). Sin esta entrada llegaba como "otro".
+  "Examen visual y salud visual": "revision",
   "Terapia visual e infancia": "revision",
   "Lentes de contacto": "adaptacion_lentillas",
 };
@@ -121,6 +124,15 @@ function erpDb() {
 }
 
 type DbError = { code?: string; message?: string } | null;
+
+/** Las columnas utm_* todavía no están en esta base. */
+function missingAttributionColumn(error: DbError) {
+  if (!error) return false;
+  return (
+    (error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? "")) &&
+    /utm_|landing_path|referrer_host/i.test(error.message ?? "")
+  );
+}
 
 /** La columna branch_id todavía no está en esta base. */
 function missingBranchColumn(error: DbError) {
@@ -327,6 +339,7 @@ export const erpProvider: BookingProvider = {
       input.email ? `Email: ${input.email}` : null,
       `Motivo: ${input.reason}`,
       input.notes ? `Comentario: ${input.notes}` : null,
+      attributionNote(input.attribution),
       `Consentimiento: ${input.consentAt}`,
     ].filter(Boolean);
 
@@ -347,11 +360,22 @@ export const erpProvider: BookingProvider = {
       time_end: end.time,
       ...(optometrist ? { optometrist_id: optometrist } : {}),
     };
-    const insert = (values: Record<string, unknown>) =>
-      erpDb().from("appointments").insert(values).select("id").single();
+    const insert = async (values: Record<string, unknown>) => {
+      const attempt = (v: Record<string, unknown>) => erpDb().from("appointments").insert(v).select("id").single();
+      const res = await attempt(values);
+      // Las columnas utm_* llegan con la migración de origen. Antes de aplicarla, la cita se guarda sin ellas
+      // (el origen sigue en las notas).
+      if (missingAttributionColumn(res.error)) {
+        const rest = { ...values };
+        for (const field of ATTRIBUTION_FIELDS) delete rest[field];
+        return attempt(rest);
+      }
+      return res;
+    };
     let payload: Record<string, unknown> = branchId
       ? { ...core, branch_id: branchId, status: "por_confirmar" }
       : core;
+    payload = { ...payload, ...input.attribution };
     let { data, error } = await insert(payload);
     // 23514: la agenda no acepta ese tipo de cita; se guarda como "otro".
     if (error?.code === "23514" && payload.type !== "otro") {
