@@ -29,10 +29,15 @@ export const campaign = {
   copy: {
     /** Titular: ya escrito, neutro. El Copywriter puede proponer otra versión y Jorge aprobarla. */
     title: DEFAULT_HEADLINE,
-    lead: copyPlaceholder("frase corta de apoyo al titular, sin ofertas"),
+    /**
+     * Frase de apoyo. Vacío hasta que el Copywriter entregue el texto: no se pinta y no bloquea la publicación.
+     * No inventar ofertas, precios ni condiciones.
+     */
+    lead: "",
     /** Solo si Jorge aprueba una oferta más adelante. Vacío = no se enseña y no bloquea la publicación. */
     conditions: "",
-    trust: copyPlaceholder("línea de confianza sobre la tienda (sin inventar datos)"),
+    /** Línea de confianza. Vacía hasta que el Copywriter entregue el texto: no se pinta. */
+    trust: "",
   },
 } as const;
 
@@ -48,8 +53,33 @@ export function landingStoreBySlug(slug: string): Store | undefined {
 }
 
 /**
+ * Slugs que responden en producción.
+ * Arona está en pausa: para volver a publicar /cita/arona, añade "arona" aquí.
+ * En preview y en local siguen activas todas las de landingStores.
+ */
+export const productionLandingSlugs = ["puerto-de-la-cruz"] as const;
+
+const productionLandingSlugSet: ReadonlySet<string> = new Set(productionLandingSlugs);
+
+export function isLandingPublished(slug: string): boolean {
+  if (!(slug in landingStores)) return false;
+  if (process.env.VERCEL_ENV !== "production") return true;
+  return productionLandingSlugSet.has(slug);
+}
+
+/**
+ * /cita (sin tienda) no se publica. En producción responde 404, no redirige a Puerto:
+ * un enlace genérico no debe abrir la reserva de una tienda ni el selector (Arona incluida).
+ * Fuera de producción sí se ve, para revisar el formulario sin tienda preseleccionada.
+ */
+export function isCampaignIndexPublished(): boolean {
+  return process.env.VERCEL_ENV !== "production";
+}
+
+/**
  * true cuando no queda ningún texto pendiente: ni [TEXTO COPYWRITER] ni datos "[… por confirmar]".
- * Mientras sea false, la landing responde 404 en producción (sí se ve en las previews de Vercel).
+ * Un string vacío no cuenta como pendiente (no se enseña). Mientras sea false, la landing
+ * responde 404 en producción (sí se ve en las previews de Vercel).
  */
 export const campaignReady = Object.values(campaign.copy).every(
   (t) => t === "" || (!isCopyPlaceholder(t) && !isTbc(t)),

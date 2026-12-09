@@ -2,13 +2,25 @@ import { addressLine, phoneTel, type Store } from "@/content/site";
 import { campaign, isCopyPlaceholder } from "@/content/campaign";
 import { Wizard } from "@/components/booking/Wizard";
 
-/** Texto de marketing; los pendientes del Copywriter se ven marcados para que no pasen por reales. */
+/** Texto de marketing; los pendientes del Copywriter se ven marcados para que no pasen por reales. Vacío = no se pinta. */
 function Copy({ value, className = "" }: { value: string; className?: string }) {
-  if (!isCopyPlaceholder(value)) return <span className={className}>{value}</span>;
+  const text = value.trim();
+  if (!text) return null;
+  if (!isCopyPlaceholder(text)) return className ? <span className={className}>{text}</span> : <span>{text}</span>;
   return (
     <span className={`${className} italic text-acero underline decoration-cobre decoration-dotted underline-offset-4`}>
-      {value}
+      {text}
     </span>
+  );
+}
+
+/** Párrafo de copy. Si el texto está vacío no deja un <p> ni el margen que lo separaría. */
+function CopyParagraph({ value, className }: { value: string; className: string }) {
+  if (!value.trim()) return null;
+  return (
+    <p className={className}>
+      <Copy value={value} />
+    </p>
   );
 }
 
@@ -25,14 +37,8 @@ export function CampaignLanding({ store }: { store?: Store }) {
           <h1 id="cita-titulo" className="text-3xl font-extralight tracking-tight md:text-5xl">
             <Copy value={campaign.copy.title} />
           </h1>
-          <p className="mt-6 max-w-md text-acero">
-            <Copy value={campaign.copy.lead} />
-          </p>
-          {campaign.copy.conditions && (
-            <p className="mt-4 max-w-md text-sm text-acero">
-              <Copy value={campaign.copy.conditions} />
-            </p>
-          )}
+          <CopyParagraph value={campaign.copy.lead} className="mt-6 max-w-md text-acero" />
+          <CopyParagraph value={campaign.copy.conditions} className="mt-4 max-w-md text-sm text-acero" />
 
           {store && (
             <dl className="mt-10 space-y-3 text-sm">
@@ -56,9 +62,7 @@ export function CampaignLanding({ store }: { store?: Store }) {
               )}
             </dl>
           )}
-          <p className="mt-8 max-w-md text-sm text-acero">
-            <Copy value={campaign.copy.trust} />
-          </p>
+          <CopyParagraph value={campaign.copy.trust} className="mt-8 max-w-md text-sm text-acero" />
         </div>
 
         <div id="reservar" className="min-w-0 scroll-mt-24">
