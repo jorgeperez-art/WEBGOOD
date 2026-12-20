@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies, headers } from "next/headers";
 import { reasonsForStore, site, storeBooksOnline, storeById } from "@/content/site";
 import { BookingNotConfiguredError, SlotTakenError, getBookingProvider } from "@/lib/booking/provider";
 import { cleanAttribution } from "@/lib/booking/attribution";
@@ -8,6 +9,10 @@ import { canaryDate } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
 import { sendBookingEmails } from "@/lib/email/send";
 import { isRateLimited } from "@/lib/rate-limit";
+import { sendScheduleConversion } from "@/lib/analytics/capi";
+import { bookingEventId } from "@/lib/analytics/events";
+import { funnelRow, isSessionId } from "@/lib/analytics/funnel";
+import { analyticsDb } from "@/lib/supabase/analytics";
 
 export type SlotsResult = { ok: true; slots: Slot[] } | { ok: false; error: string };
 
@@ -77,7 +82,15 @@ export async function getOpenDatesAction(storeId = "puerto"): Promise<string[] |
 export type BookingState =
   | { status: "idle" }
   | { status: "error"; errors: FieldErrors; values?: Record<string, string> }
-  | { status: "ok"; startsAt: string; reason: string; name: string; storeName: string; emailed: boolean };
+  | {
+      status: "ok";
+      startsAt: string;
+      reason: string;
+      name: string;
+      storeName: string;
+      emailed: boolean;
+      eventId?: string;
+    };
 
 export async function createAppointmentAction(_prev: BookingState, formData: FormData): Promise<BookingState> {
   // Honeypot: los bots rellenan el campo oculto. Fingimos éxito para no darles pistas.
@@ -138,6 +151,7 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
     attribution: cleanAttribution(Object.fromEntries(formData)),
   };
 
+  let appointmentId = "";
   try {
     const provider = await getBookingProvider();
     if ((await provider.getStoreAvailability?.(store.id)) === "no-hours") {
@@ -150,7 +164,7 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
     const date = canaryDate(new Date(v.startsAt));
     const free = await provider.getAvailableSlots(date, store.id);
     if (!free.some((s) => s.startsAt === v.startsAt && s.endsAt === v.endsAt)) throw new SlotTakenError();
-    await provider.createAppointment(appointment);
+    appointmentId = (await provider.createAppointment(appointment)).id;
   } catch (error) {
     if (error instanceof SlotTakenError) {
       return { status: "error", errors: { startsAt: "Esa hora se acaba de ocupar. Elige otra, por favor." } };
@@ -163,6 +177,73 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
     return { status: "error", errors: { form: message } };
   }
 
+  const eventId = bookingEventId(appointmentId);
+  await recordConfirmedBooking({
+    eventId,
+    storeName: store.name,
+    email: v.email,
+    phone: v.phone,
+    attribution: appointment.attribution,
+    sessionId: String(formData.get("funnel_session_id") ?? ""),
+    marketingConsent: String(formData.get("marketing_consent") ?? ""),
+  });
+
   const emailed = await sendBookingEmails(appointment);
-  return { status: "ok", startsAt: v.startsAt, reason: v.reason, name: v.name, storeName: store.name, emailed };
+  return {
+    status: "ok",
+    startsAt: v.startsAt,
+    reason: v.reason,
+    name: v.name,
+    storeName: store.name,
+    emailed,
+    eventId,
+  };
+}
+
+/** CAPI + paso final del embudo. Nunca lanza: la cita ya está guardada. */
+async function recordConfirmedBooking(input: {
+  eventId: string;
+  storeName: string;
+  email: string;
+  phone: string;
+  attribution: ReturnType<typeof cleanAttribution>;
+  sessionId: string;
+  marketingConsent: string;
+}) {
+  try {
+    const headerStore = await headers();
+    const cookieStore = await cookies();
+    const forwarded = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim();
+    await sendScheduleConversion({
+      appointmentId: input.eventId,
+      storeName: input.storeName,
+      eventSourceUrl: headerStore.get("referer"),
+      marketingConsent: input.marketingConsent,
+      email: input.email,
+      phone: input.phone,
+      fbp: cookieStore.get("_fbp")?.value ?? null,
+      fbc: cookieStore.get("_fbc")?.value ?? null,
+      clientIp: forwarded || headerStore.get("x-real-ip"),
+      userAgent: headerStore.get("user-agent"),
+    });
+  } catch (error) {
+    console.error("[meta] CAPI tras reserva", error);
+  }
+
+  try {
+    if (!isSessionId(input.sessionId)) return;
+    const db = analyticsDb();
+    if (!db) return;
+    const { error } = await db.from("booking_funnel_events").insert(
+      funnelRow({
+        sessionId: input.sessionId,
+        step: "confirm_booking",
+        store: input.storeName,
+        attribution: input.attribution,
+      }),
+    );
+    if (error) console.error("[embudo] confirm", error.message);
+  } catch (error) {
+    console.error("[embudo] confirm", error);
+  }
 }

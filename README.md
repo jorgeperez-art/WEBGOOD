@@ -52,6 +52,11 @@ Emails con Resend: confirmación al cliente y aviso a la óptica (`lib/email/sen
 
 Copia `.env.example` a `.env.local` y rellénalo. Sin variables de Supabase, en local se usa el modo `demo`.
 
+Píxel de Meta: `NEXT_PUBLIC_ADS_PIXEL_ID` o `NEXT_PUBLIC_META_PIXEL_ID`. Si faltan, se usa `1943505056814682`.
+Conversions API: `META_CAPI_ACCESS_TOKEN` (solo servidor). Sin token, la reserva no se bloquea.
+
+Antes de guardar UTM en columnas y el embudo, aplica `supabase/migrations/0002_utm_and_funnel.sql` en el Supabase de las citas (agenda del ERP en producción).
+
 ## Estado
 
 Hecho: base, home visual, servicios y reservas.

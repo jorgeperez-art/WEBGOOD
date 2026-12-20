@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ADS_PIXEL_ID } from "@/lib/analytics/ads";
+import { ADS_PIXEL_ID, revokeMetaConsent } from "@/lib/analytics/ads";
 import { setConsent, useConsent } from "@/lib/analytics/consent";
 
 const btn =
@@ -32,7 +32,14 @@ export function CookieBanner() {
         <button type="button" className={btn} onClick={() => setConsent("granted")}>
           Aceptar
         </button>
-        <button type="button" className={btn} onClick={() => setConsent("denied")}>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => {
+            revokeMetaConsent();
+            setConsent("denied");
+          }}
+        >
           Rechazar
         </button>
       </div>
@@ -47,7 +54,7 @@ export function CookieSettingsLink() {
     <button
       type="button"
       onClick={() => {
-        window.fbq?.("consent", "revoke");
+        revokeMetaConsent();
         setConsent("undecided");
       }}
       className="uppercase tracking-[0.14em] hover:text-cobre"
