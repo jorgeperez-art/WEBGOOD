@@ -10,8 +10,11 @@ import {
   type BookingState,
 } from "@/app/actions/booking";
 import { isTbc, phoneInternational, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
-import { trackBookingConversion } from "@/lib/analytics/ads";
-import { appendAttribution } from "@/components/booking/attribution-client";
+import { trackBookingConversion, trackBookingInitiateCheckout } from "@/lib/analytics/ads";
+import { getConsent, useConsent } from "@/lib/analytics/consent";
+import { marketingTrackingAllowed } from "@/lib/analytics/marketing-gate";
+import { getFunnelSessionId, trackFunnelStep } from "@/lib/analytics/funnel-client";
+import { appendAttribution, persistAttributionFromLocation } from "@/components/booking/attribution-client";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
@@ -55,6 +58,8 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
 
   const store = stores.find((item) => item.id === storeId) ?? null;
   const reasons = store ? reasonsForStore(store) : [];
+  const consent = useConsent();
+  const marketingOn = marketingTrackingAllowed(consent);
 
   // Días abiertos dentro del margen de reserva, en hora de Canarias. Se calculan al pasar
   // al paso del calendario (no al renderizar), para no fijar "hoy" en la página prerenderizada.
@@ -99,12 +104,23 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
 
   // Landing de campaña: carga los días de la tienda elegida y apunta el WhatsApp flotante a ella.
   useEffect(() => {
+    persistAttributionFromLocation();
     if (!preset) return;
     setFloatingWhatsAppStore(preset.id);
     if (presetReason && storeBooksOnline(preset)) loadDays(preset.id);
     // Solo al montar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!marketingOn) return;
+    persistAttributionFromLocation();
+    trackFunnelStep("view_booking_page", store?.name ?? preset?.name ?? null);
+    if (reason) trackFunnelStep("choose_reason", store?.name ?? preset?.name ?? null);
+    if (step === 2) trackFunnelStep("view_days", store?.name ?? null);
+    if (slot) trackFunnelStep("choose_day_time", store?.name ?? null);
+    if (step === 3) trackFunnelStep("view_contact_form", store?.name ?? null);
+  }, [marketingOn, preset?.name, reason, slot, step, store?.name]);
 
   const loadSlots = (d: string) => {
     if (!store || !storeBooksOnline(store)) return;
@@ -131,9 +147,14 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
   const [state, formAction, sending] = useActionState<BookingState, FormData>(
     async (prev, formData) => {
       appendAttribution(formData);
+      formData.set("marketing_consent", getConsent());
+      const funnelSessionId = getFunnelSessionId();
+      if (funnelSessionId) formData.set("funnel_session_id", funnelSessionId);
       const result = await createAppointmentAction(prev, formData);
-      // Conversión para Meta. El aviso falso de los bots (sin nombre) no cuenta.
-      if (result.status === "ok" && result.name) trackBookingConversion(result.storeName);
+      // Schedule solo cuando el servidor confirma la cita. El aviso falso de los bots (sin nombre) no cuenta.
+      if (result.status === "ok" && result.name && result.eventId) {
+        trackBookingConversion(result.storeName, result.eventId);
+      }
       // Si la hora se ha ocupado mientras tanto, volvemos a elegirla con las franjas al día.
       if (result.status === "error" && result.errors.startsAt) {
         setStep(2);
@@ -218,7 +239,10 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
                 key={r}
                 type="button"
                 aria-pressed={reason === r}
-                onClick={() => setReason(r)}
+                onClick={() => {
+                  setReason(r);
+                  trackFunnelStep("choose_reason", store.name);
+                }}
                 className={`${chip} border-linea ${isTbc(r) ? "italic text-acero" : ""}`}
               >
                 {r}
@@ -282,7 +306,17 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
               </div>
             </>
           )}
-          <Nav back={() => setStep(1)} next={() => setStep(3)} canNext={!!slot && agendaNote !== "no-hours"} />
+          <Nav
+            back={() => setStep(1)}
+            next={() => {
+              if (slot && store) {
+                trackFunnelStep("choose_day_time", store.name);
+                trackBookingInitiateCheckout(store.name, slot.startsAt);
+              }
+              setStep(3);
+            }}
+            canNext={!!slot && agendaNote !== "no-hours"}
+          />
         </fieldset>
       )}
 

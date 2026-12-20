@@ -1,7 +1,7 @@
 /**
  * De dónde viene una reserva (campañas de Instagram/Facebook, ficha de Google, etc.).
- * Se lee de la URL en el navegador en el momento de reservar y NO se guarda en cookies ni en
- * localStorage: va en el formulario y se guarda solo en la cita. Por eso no necesita banner de cookies.
+ * Se lee de la URL de llegada y, solo con consentimiento de marketing,
+ * se conserva en sessionStorage durante el flujo y se guarda en la cita.
  */
 export const ATTRIBUTION_FIELDS = [
   "utm_source",
@@ -15,6 +15,8 @@ export const ATTRIBUTION_FIELDS = [
 
 export type AttributionField = (typeof ATTRIBUTION_FIELDS)[number];
 export type Attribution = Partial<Record<AttributionField, string>>;
+
+export const ATTRIBUTION_STORAGE_KEY = "gv_attribution_v1";
 
 const SAFE = /^[\p{L}\p{N}_\-.+/ ]{1,100}$/u;
 /** El nombre del anuncio (utm_content) no tiene un formato fijo: se acepta cualquier texto. */
@@ -47,10 +49,41 @@ export function cleanAttribution(raw: Record<string, unknown>): Attribution {
   return out;
 }
 
+/** Combina lo ya guardado con lo que llega ahora. Los UTM nuevos de la URL pisan a los anteriores. */
+export function mergeAttribution(stored: Attribution, incoming: Attribution): Attribution {
+  const next: Attribution = { ...stored };
+  for (const field of ATTRIBUTION_FIELDS) {
+    const value = incoming[field];
+    if (!value) continue;
+    if (field === "landing_path" || field === "referrer_host") {
+      next[field] ??= value;
+      continue;
+    }
+    next[field] = value;
+  }
+  return next;
+}
+
+export function attributionFromSearch(search: string, landingPath: string, referrerHost: string): Attribution {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const raw: Record<string, unknown> = { landing_path: landingPath, referrer_host: referrerHost };
+  for (const field of ATTRIBUTION_FIELDS) {
+    if (field === "landing_path" || field === "referrer_host") continue;
+    const value = params.get(field);
+    if (value) raw[field] = value;
+  }
+  return cleanAttribution(raw);
+}
+
 /** Una línea legible para las notas de la cita; así se ve en la agenda sin tocar la app. Null si no hay origen. */
 export function attributionNote(a: Attribution | undefined): string | null {
   if (!a) return null;
   const parts = [a.utm_source, a.utm_medium, a.utm_campaign, a.utm_content].filter(Boolean);
   if (parts.length) return `Origen: ${parts.join(" / ")}`;
   return a.referrer_host ? `Origen: ${a.referrer_host}` : null;
+}
+
+/** Columnas UTM para insertar en appointments. Solo las que tienen valor. */
+export function attributionColumns(a: Attribution | undefined): Attribution {
+  return a ? cleanAttribution(a) : {};
 }

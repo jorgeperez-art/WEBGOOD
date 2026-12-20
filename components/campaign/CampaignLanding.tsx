@@ -1,6 +1,7 @@
 import { addressLine, phoneTel, type Store } from "@/content/site";
 import { campaign, isCopyPlaceholder } from "@/content/campaign";
 import { Wizard } from "@/components/booking/Wizard";
+import { BookingViewContent } from "@/components/booking/BookingViewContent";
 
 /** Texto de marketing; los pendientes del Copywriter se ven marcados para que no pasen por reales. Vacío = no se pinta. */
 function Copy({ value, className = "" }: { value: string; className?: string }) {
@@ -66,6 +67,7 @@ export function CampaignLanding({ store }: { store?: Store }) {
         </div>
 
         <div id="reservar" className="min-w-0 scroll-mt-24">
+          {store ? <BookingViewContent storeName={store.name} /> : null}
           <Wizard initialStoreId={store?.id} initialReason={campaign.presetReason ?? undefined} />
         </div>
       </div>
