@@ -11,7 +11,8 @@ import {
 } from "@/app/actions/booking";
 import { isTbc, phoneInternational, reasonsForStore, site, storeBooksOnline, stores } from "@/content/site";
 import { trackBookingConversion, trackBookingInitiateCheckout } from "@/lib/analytics/ads";
-import { getConsent } from "@/lib/analytics/consent";
+import { getConsent, useConsent } from "@/lib/analytics/consent";
+import { marketingTrackingAllowed } from "@/lib/analytics/marketing-gate";
 import { getFunnelSessionId, trackFunnelStep } from "@/lib/analytics/funnel-client";
 import { appendAttribution, persistAttributionFromLocation } from "@/components/booking/attribution-client";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
@@ -57,6 +58,8 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
 
   const store = stores.find((item) => item.id === storeId) ?? null;
   const reasons = store ? reasonsForStore(store) : [];
+  const consent = useConsent();
+  const marketingOn = marketingTrackingAllowed(consent);
 
   // Días abiertos dentro del margen de reserva, en hora de Canarias. Se calculan al pasar
   // al paso del calendario (no al renderizar), para no fijar "hoy" en la página prerenderizada.
@@ -102,9 +105,6 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
   // Landing de campaña: carga los días de la tienda elegida y apunta el WhatsApp flotante a ella.
   useEffect(() => {
     persistAttributionFromLocation();
-    trackFunnelStep("view_booking_page", preset?.name ?? null);
-    if (presetReason) trackFunnelStep("choose_reason", preset?.name ?? null);
-    if (preset && presetReason && storeBooksOnline(preset)) trackFunnelStep("view_days", preset.name);
     if (!preset) return;
     setFloatingWhatsAppStore(preset.id);
     if (presetReason && storeBooksOnline(preset)) loadDays(preset.id);
@@ -113,9 +113,14 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
   }, []);
 
   useEffect(() => {
+    if (!marketingOn) return;
+    persistAttributionFromLocation();
+    trackFunnelStep("view_booking_page", store?.name ?? preset?.name ?? null);
+    if (reason) trackFunnelStep("choose_reason", store?.name ?? preset?.name ?? null);
     if (step === 2) trackFunnelStep("view_days", store?.name ?? null);
+    if (slot) trackFunnelStep("choose_day_time", store?.name ?? null);
     if (step === 3) trackFunnelStep("view_contact_form", store?.name ?? null);
-  }, [step, store?.name]);
+  }, [marketingOn, preset?.name, reason, slot, step, store?.name]);
 
   const loadSlots = (d: string) => {
     if (!store || !storeBooksOnline(store)) return;
@@ -143,7 +148,8 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
     async (prev, formData) => {
       appendAttribution(formData);
       formData.set("marketing_consent", getConsent());
-      formData.set("funnel_session_id", getFunnelSessionId());
+      const funnelSessionId = getFunnelSessionId();
+      if (funnelSessionId) formData.set("funnel_session_id", funnelSessionId);
       const result = await createAppointmentAction(prev, formData);
       // Schedule solo cuando el servidor confirma la cita. El aviso falso de los bots (sin nombre) no cuenta.
       if (result.status === "ok" && result.name && result.eventId) {

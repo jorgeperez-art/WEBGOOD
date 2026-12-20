@@ -1,7 +1,7 @@
 /**
  * De dónde viene una reserva (campañas de Instagram/Facebook, ficha de Google, etc.).
- * Se lee de la URL de llegada, se conserva en sessionStorage durante el flujo
- * (no es una cookie de marketing) y se guarda en la cita.
+ * Se lee de la URL de llegada y, solo con consentimiento de marketing,
+ * se conserva en sessionStorage durante el flujo y se guarda en la cita.
  */
 export const ATTRIBUTION_FIELDS = [
   "utm_source",

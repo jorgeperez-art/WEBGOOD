@@ -12,8 +12,9 @@ export function BookingViewContent({ storeName }: { storeName: string }) {
   const consent = useConsent();
 
   useEffect(() => {
+    if (consent !== "granted") return;
     trackFunnelStep("view_booking_page", storeName);
-  }, [storeName]);
+  }, [consent, storeName]);
 
   useEffect(() => {
     if (consent !== "granted") return;

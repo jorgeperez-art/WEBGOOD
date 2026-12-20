@@ -1,7 +1,9 @@
 "use client";
 
 import { currentAttribution } from "@/components/booking/attribution-client";
+import { getConsent } from "@/lib/analytics/consent";
 import { FUNNEL_SESSION_KEY, type FunnelStep } from "@/lib/analytics/funnel";
+import { marketingTrackingAllowed } from "@/lib/analytics/marketing-gate";
 
 const fired = new Set<string>();
 
@@ -14,8 +16,10 @@ function randomId(): string {
   });
 }
 
-/** UUID anónimo de la visita. sessionStorage, nunca cookie. */
-export function getFunnelSessionId(): string {
+/** UUID anónimo de la visita. Solo se guarda si hay consentimiento de marketing. */
+export function getFunnelSessionId(): string | null {
+  if (typeof window === "undefined") return null;
+  if (!marketingTrackingAllowed(getConsent())) return null;
   try {
     const existing = window.sessionStorage.getItem(FUNNEL_SESSION_KEY);
     if (existing) return existing;
@@ -27,10 +31,12 @@ export function getFunnelSessionId(): string {
   }
 }
 
-/** Envía un paso del embudo. Sin cookies, sin PII y sin motivo de la cita. */
+/** Envía un paso del embudo solo con consentimiento de marketing. */
 export function trackFunnelStep(step: FunnelStep, store?: string | null) {
   if (typeof window === "undefined") return;
+  if (!marketingTrackingAllowed(getConsent())) return;
   const sessionId = getFunnelSessionId();
+  if (!sessionId) return;
   const once = `${sessionId}:${step}:${store ?? ""}`;
   if (fired.has(once)) return;
   fired.add(once);
@@ -40,16 +46,14 @@ export function trackFunnelStep(step: FunnelStep, store?: string | null) {
     sessionId,
     step,
     store: store ?? null,
+    marketingConsent: "granted",
     ...attribution,
   });
 
-  const send = () =>
-    fetch("/api/booking-funnel", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-      keepalive: true,
-    }).catch(() => undefined);
-
-  void send();
+  void fetch("/api/booking-funnel", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    keepalive: true,
+  }).catch(() => undefined);
 }

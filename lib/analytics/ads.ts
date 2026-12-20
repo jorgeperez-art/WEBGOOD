@@ -11,6 +11,9 @@ import {
   type MetaEventPayload,
   type MetaStandardEvent,
 } from "@/lib/analytics/events";
+import { clearMetaPixelCookies } from "@/lib/analytics/meta-cookies";
+import { clearMarketingSessionState } from "@/lib/analytics/marketing-gate";
+import { createPixelEventQueue, type QueuedPixelEvent } from "@/lib/analytics/pixel-queue";
 
 export { ADS_PIXEL_ID };
 
@@ -23,36 +26,54 @@ declare global {
   }
 }
 
-const fired = new Set<string>();
+const PIXEL_READY_EVENT = "gv-meta-pixel-ready";
 
-function onceKey(event: string, id: string) {
-  return `${event}:${id}`;
+function fbqReady(): boolean {
+  return typeof window !== "undefined" && typeof window.fbq === "function";
 }
 
-function alreadyFired(event: string, id: string): boolean {
-  const key = onceKey(event, id);
-  if (fired.has(key)) return true;
-  fired.add(key);
-  return false;
+function sendToFbq(item: QueuedPixelEvent): boolean {
+  if (!fbqReady()) return false;
+  const clean = sanitizeMetaPayload(item.payload);
+  if (item.eventID) {
+    window.fbq?.("track", item.event, clean, { eventID: item.eventID });
+    return true;
+  }
+  if (Object.keys(clean).length) window.fbq?.("track", item.event, clean);
+  else window.fbq?.("track", item.event);
+  return true;
 }
 
-/** Solo dispara si hay consentimiento de marketing y el píxel ya está cargado. */
+const queue = createPixelEventQueue(sendToFbq);
+let revokedWhileLoaded = false;
+
+function flushWhenReady() {
+  if (!fbqReady()) return;
+  window.__gvMetaPixelReady = true;
+  queue.markReady();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener(PIXEL_READY_EVENT, flushWhenReady);
+}
+
+/** El script del píxel ya creó fbq: se pueden enviar los eventos en cola. */
+export function markMetaPixelReady() {
+  if (typeof window === "undefined") return;
+  flushWhenReady();
+  window.dispatchEvent(new Event(PIXEL_READY_EVENT));
+}
+
+/** Solo dispara si hay consentimiento de marketing. Si fbq aún no está, encola. */
 export function trackMetaEvent(
   event: MetaStandardEvent,
   payload?: Record<string, unknown>,
   options?: { eventID?: string; onceId?: string },
 ) {
   if (typeof window === "undefined") return;
-  if (!canSendMetaEvent(getConsent(), ADS_PIXEL_ID)) return;
-  if (!marketingAllowed(getConsent())) return;
-  if (options?.onceId && alreadyFired(event, options.onceId)) return;
-  const clean = sanitizeMetaPayload(payload);
-  if (options?.eventID) {
-    window.fbq?.("track", event, clean, { eventID: options.eventID });
-    return;
-  }
-  if (Object.keys(clean).length) window.fbq?.("track", event, clean);
-  else window.fbq?.("track", event);
+  const allowed = canSendMetaEvent(getConsent(), ADS_PIXEL_ID) && marketingAllowed(getConsent());
+  if (fbqReady()) flushWhenReady();
+  queue.dispatch({ event, payload, eventID: options?.eventID, onceId: options?.onceId }, allowed);
 }
 
 export function trackPageView() {
@@ -79,6 +100,37 @@ export function trackBookingConversion(storeName: string, eventId: string) {
 export function revokeMetaConsent() {
   if (typeof window === "undefined") return;
   window.fbq?.("consent", "revoke");
+  clearMetaPixelCookies();
+  try {
+    clearMarketingSessionState(window.sessionStorage);
+  } catch {
+    /* sessionStorage no disponible */
+  }
+  queue.dropPending();
+  window.__gvMetaPixelReady = false;
+  revokedWhileLoaded = Boolean(window.fbq);
+}
+
+/**
+ * Reaceptar en la misma sesión: el script no se vuelve a ejecutar si fbq ya existe.
+ * Hay que conceder consentimiento, reiniciar y mandar PageView a mano.
+ */
+export function reactivateMetaPixel(): boolean {
+  if (typeof window === "undefined") return false;
+  if (!canSendMetaEvent(getConsent(), ADS_PIXEL_ID)) return false;
+  if (!fbqReady()) return false;
+  window.fbq?.("consent", "grant");
+  window.fbq?.("init", ADS_PIXEL_ID);
+  if (revokedWhileLoaded) {
+    window.fbq?.("track", "PageView");
+    revokedWhileLoaded = false;
+  }
+  markMetaPixelReady();
+  return true;
+}
+
+export function metaPixelWasRevokedInSession() {
+  return revokedWhileLoaded;
 }
 
 export type { MetaEventPayload };

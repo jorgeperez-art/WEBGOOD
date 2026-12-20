@@ -6,6 +6,8 @@ import {
   mergeAttribution,
   type Attribution,
 } from "@/lib/booking/attribution";
+import { getConsent } from "@/lib/analytics/consent";
+import { marketingTrackingAllowed } from "@/lib/analytics/marketing-gate";
 
 function readStored(): Attribution {
   try {
@@ -21,7 +23,7 @@ function writeStored(value: Attribution) {
   try {
     window.sessionStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(value));
   } catch {
-    /* sessionStorage no disponible: se usará la URL actual al enviar */
+    /* sessionStorage no disponible */
   }
 }
 
@@ -35,26 +37,33 @@ function referrerHost(): string {
   return "";
 }
 
-/** Captura UTM de la URL de llegada y los conserva durante toda la visita. */
-export function persistAttributionFromLocation() {
-  if (typeof window === "undefined") return;
-  const incoming = attributionFromSearch(window.location.search, window.location.pathname, referrerHost());
-  writeStored(mergeAttribution(readStored(), incoming));
-}
-
-export function currentAttribution(): Attribution {
-  if (typeof window === "undefined") return {};
-  persistAttributionFromLocation();
-  const stored = readStored();
-  if (Object.keys(stored).length) return stored;
+function attributionFromCurrentUrl(): Attribution {
   return attributionFromSearch(window.location.search, window.location.pathname, referrerHost());
 }
 
 /**
- * Añade al formulario el origen de la visita (UTM persistidos + URL actual).
+ * Captura UTM de la URL actual. Solo con consentimiento de marketing.
+ * Al aceptar en la landing, hay que llamarla en ese momento para no perder los UTM.
  */
+export function persistAttributionFromLocation() {
+  if (typeof window === "undefined") return;
+  if (!marketingTrackingAllowed(getConsent())) return;
+  writeStored(mergeAttribution(readStored(), attributionFromCurrentUrl()));
+}
+
+export function currentAttribution(): Attribution {
+  if (typeof window === "undefined") return {};
+  if (!marketingTrackingAllowed(getConsent())) return {};
+  persistAttributionFromLocation();
+  const stored = readStored();
+  if (Object.keys(stored).length) return stored;
+  return attributionFromCurrentUrl();
+}
+
+/** Añade UTM al formulario solo si hay consentimiento de marketing. */
 export function appendAttribution(formData: FormData) {
   if (typeof window === "undefined") return;
+  if (!marketingTrackingAllowed(getConsent())) return;
   const attribution = currentAttribution();
   for (const field of ATTRIBUTION_FIELDS) {
     const value = attribution[field];

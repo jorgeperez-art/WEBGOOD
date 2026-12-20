@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { cookies, headers } from "next/headers";
 import { reasonsForStore, site, storeBooksOnline, storeById } from "@/content/site";
 import { BookingNotConfiguredError, SlotTakenError, getBookingProvider } from "@/lib/booking/provider";
@@ -10,7 +11,9 @@ import type { Slot } from "@/lib/booking/types";
 import { sendBookingEmails } from "@/lib/email/send";
 import { isRateLimited } from "@/lib/rate-limit";
 import { sendScheduleConversion } from "@/lib/analytics/capi";
+import { parseConsent } from "@/lib/analytics/consent-state";
 import { bookingEventId } from "@/lib/analytics/events";
+import { marketingTrackingAllowed } from "@/lib/analytics/marketing-gate";
 import { funnelRow, isSessionId } from "@/lib/analytics/funnel";
 import { analyticsDb } from "@/lib/supabase/analytics";
 
@@ -148,7 +151,9 @@ export async function createAppointmentAction(_prev: BookingState, formData: For
     email: v.email,
     notes: v.notes || null,
     consentAt: new Date().toISOString(),
-    attribution: cleanAttribution(Object.fromEntries(formData)),
+    attribution: marketingTrackingAllowed(parseConsent(String(formData.get("marketing_consent") ?? "")))
+      ? cleanAttribution(Object.fromEntries(formData))
+      : {},
   };
 
   let appointmentId = "";
@@ -214,7 +219,7 @@ async function recordConfirmedBooking(input: {
     const headerStore = await headers();
     const cookieStore = await cookies();
     const forwarded = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim();
-    await sendScheduleConversion({
+    const capiInput = {
       appointmentId: input.eventId,
       storeName: input.storeName,
       eventSourceUrl: headerStore.get("referer"),
@@ -225,12 +230,17 @@ async function recordConfirmedBooking(input: {
       fbc: cookieStore.get("_fbc")?.value ?? null,
       clientIp: forwarded || headerStore.get("x-real-ip"),
       userAgent: headerStore.get("user-agent"),
+    };
+    // No esperar a Meta: la confirmación de la reserva sale antes.
+    after(() => {
+      void sendScheduleConversion(capiInput);
     });
   } catch (error) {
     console.error("[meta] CAPI tras reserva", error);
   }
 
   try {
+    if (!marketingTrackingAllowed(parseConsent(input.marketingConsent))) return;
     if (!isSessionId(input.sessionId)) return;
     const db = analyticsDb();
     if (!db) return;
