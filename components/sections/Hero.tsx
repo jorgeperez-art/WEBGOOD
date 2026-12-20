@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { addressLine, site, stores } from "@/content/site";
+import { addressLine, sanitaryRegistryLine, site, stores } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { FocalPoint } from "@/components/ui/FocalPoint";
@@ -51,6 +51,7 @@ export function Hero() {
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-tinta">{store.name}</p>
               <p className="mt-2">
                 <Tbc value={addressLine(store)} />
+                <span className="mt-1 block">{sanitaryRegistryLine(store)}</span>
               </p>
               <p className="mt-1 text-acero">
                 <Tbc value={store.hoursLabel} />

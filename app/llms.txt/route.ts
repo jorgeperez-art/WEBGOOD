@@ -1,4 +1,4 @@
-import { addressLine, isTbc, phoneInternational, site, stores } from "@/content/site";
+import { addressLine, isTbc, phoneInternational, sanitaryRegistryLine, site, stores } from "@/content/site";
 import { whatsappProfile } from "@/components/ui/WhatsApp";
 import { articles } from "@/content/articles";
 
@@ -13,6 +13,7 @@ export function GET() {
     ];
     if (!isTbc(store.address.street)) lines.push(`- Dirección: ${addressLine(store)}, ${store.address.region}`);
     else lines.push(`- Localidad: ${store.address.city}, ${store.address.region}. Dirección exacta aún no publicada.`);
+    lines.push(`- ${sanitaryRegistryLine(store)}`);
     if (!isTbc(store.hoursLabel)) lines.push(`- Horario de la tienda: ${store.hoursLabel}`);
     else lines.push("- Horario de la tienda: aún no publicado.");
     if (!isTbc(store.phone)) lines.push(`- Teléfono: ${store.phone} (${phoneInternational(store.phone)})`);
