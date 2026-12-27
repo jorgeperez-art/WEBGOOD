@@ -1,4 +1,4 @@
-export type PixelEventName = "PageView" | "ViewContent" | "InitiateCheckout" | "Schedule";
+export type PixelEventName = "PageView" | "ViewContent" | "AddToCart" | "InitiateCheckout" | "Schedule" | "Purchase";
 
 export type QueuedPixelEvent = {
   event: PixelEventName;

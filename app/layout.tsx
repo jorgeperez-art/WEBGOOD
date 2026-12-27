@@ -9,6 +9,8 @@ import { OpticianJsonLd } from "@/lib/seo/json-ld";
 import { CookieBanner } from "@/components/analytics/CookieBanner";
 import { AdsPixel } from "@/components/analytics/AdsPixel";
 import { AttributionCapture } from "@/components/analytics/AttributionCapture";
+import { CartProvider } from "@/components/tienda/CartProvider";
+import { CartDrawer } from "@/components/tienda/CartDrawer";
 import "./globals.css";
 
 const fustat = Fustat({
@@ -44,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${fustat.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
+        <CartProvider>
         <OpticianJsonLd />
         <a
           href="#contenido"
@@ -61,6 +64,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AttributionCapture />
         <AdsPixel />
         <CookieBanner />
+        <CartDrawer />
+        </CartProvider>
       </body>
     </html>
   );

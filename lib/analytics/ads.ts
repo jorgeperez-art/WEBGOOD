@@ -97,6 +97,56 @@ export function trackBookingConversion(storeName: string, eventId: string) {
   trackMetaEvent("Schedule", schedulePayload(storeName), { eventID: eventId, onceId: eventId });
 }
 
+export function trackStoreViewContent(product: { slug: string; title: string; priceCents: number; category: string | null }) {
+  trackMetaEvent(
+    "ViewContent",
+    {
+      content_name: product.title,
+      content_category: product.category ?? "tienda",
+      content_ids: [product.slug],
+      content_type: "product",
+      value: product.priceCents / 100,
+      currency: "EUR",
+    },
+    { onceId: product.slug },
+  );
+}
+
+export function trackStoreAddToCart(product: { slug: string; title: string; priceCents: number }, qty: number) {
+  trackMetaEvent("AddToCart", {
+    content_name: product.title,
+    content_ids: [product.slug],
+    content_type: "product",
+    value: (product.priceCents * qty) / 100,
+    currency: "EUR",
+    num_items: qty,
+  });
+}
+
+export function trackStoreInitiateCheckout(input: { slugs: string[]; valueCents: number; numItems: number }) {
+  trackMetaEvent("InitiateCheckout", {
+    content_ids: input.slugs,
+    content_type: "product",
+    value: input.valueCents / 100,
+    currency: "EUR",
+    num_items: input.numItems,
+  });
+}
+
+export function trackStorePurchase(input: { slugs: string[]; valueCents: number; eventId: string }) {
+  if (!input.eventId) return;
+  trackMetaEvent(
+    "Purchase",
+    {
+      content_ids: input.slugs,
+      content_type: "product",
+      value: input.valueCents / 100,
+      currency: "EUR",
+    },
+    { eventID: input.eventId, onceId: input.eventId },
+  );
+}
+
 export function revokeMetaConsent() {
   if (typeof window === "undefined") return;
   window.fbq?.("consent", "revoke");

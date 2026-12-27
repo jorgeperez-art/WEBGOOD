@@ -57,6 +57,25 @@ Conversions API: `META_CAPI_ACCESS_TOKEN` (solo servidor). Sin token, la reserva
 
 Antes de guardar UTM en columnas y el embudo, aplica `supabase/migrations/0002_utm_and_funnel.sql` en el Supabase de las citas (agenda del ERP en producción).
 
+## Tienda online
+
+Catálogo en `/tienda`, fichas `/tienda/[slug]`, carrito y Stripe Checkout.
+Lee el inventario del ERP (`ERP_SUPABASE_URL`). Agrupa la misma referencia de
+Puerto, Arona y el almacén central. El `sale_price` es el precio final: no se suma IGIC.
+
+Antes de producción, aplica en el **Supabase del ERP** (`wtcpsfrhhhcwidnhebda`):
+
+1. `supabase/migrations/0003_tienda_web_up.sql`
+2. Para revertir: `supabase/migrations/0003_tienda_web_down.sql`
+
+Variables nuevas: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CANARIAS_SHIPPING_CENTS` (por defecto `0`).
+Webhook de Stripe: `https://goodview.es/api/tienda/webhook`, evento `checkout.session.completed`.
+Sin `STRIPE_SECRET_KEY` la web no se rompe: el pago muestra reserva por WhatsApp.
+
+Publica solo stock activo con precio, de sol y lentillas/líquidos. Monturas y accesorios
+salen si `products.web_visible = true`. `web_visible = false` oculta cualquier ficha.
+Nunca se publican lentes oftálmicas (`category = cristal`).
+
 ## Estado
 
 Hecho: base, home visual, servicios y reservas.

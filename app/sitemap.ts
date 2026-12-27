@@ -1,11 +1,15 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/content/site";
 import { articles } from "@/content/articles";
+import { getCatalog } from "@/lib/tienda/catalog";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const products = await getCatalog();
   const paths = [
     "/",
     ...site.services.map((g) => `/servicios/${g.slug}`),
+    "/tienda",
+    ...products.map((product) => `/tienda/${product.slug}`),
     "/novedades",
     "/test-fatiga-visual",
     "/consejos",

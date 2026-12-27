@@ -4,12 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { site } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
+import { CartButton } from "@/components/tienda/CartButton";
 import { useActiveSection } from "@/lib/use-active-section";
 
 const ids = site.nav.filter((item) => !item.href).map((item) => item.id);
 
 // "El optotipo": cada enlace un punto más pequeño, como las líneas de una carta de agudeza visual.
-const sizes = ["text-[0.875rem]", "text-[0.84375rem]", "text-[0.8125rem]", "text-[0.75rem]", "text-[0.6875rem]"];
+const sizes = [
+  "text-[0.875rem]",
+  "text-[0.84375rem]",
+  "text-[0.8125rem]",
+  "text-[0.78125rem]",
+  "text-[0.75rem]",
+  "text-[0.6875rem]",
+];
 
 export function Header() {
   const pathname = usePathname();
@@ -18,12 +26,15 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 h-[var(--header-h)] border-b border-linea bg-niebla/90 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-center px-5 md:justify-between md:px-8">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-5 md:px-8">
         <Link href="/" aria-label="goodview, Centro óptico: inicio" className="text-cobre">
           <Logo title="" className="h-8 w-auto md:h-9" />
         </Link>
+        <div className="md:hidden">
+          <CartButton />
+        </div>
 
-        <nav aria-label="Principal" className="hidden md:block">
+        <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">
           <ul className="flex items-baseline gap-8">
             {site.nav.map((item, i) => {
               const current = item.href ? pathname.startsWith(item.href) : isHome && active === item.id;
@@ -42,6 +53,7 @@ export function Header() {
               );
             })}
           </ul>
+          <CartButton />
         </nav>
       </div>
     </header>

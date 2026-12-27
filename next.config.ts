@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     // Fotos del escaparate, guardadas en Supabase Storage del ERP
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/escaparate/**" },
+      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/productos/**" },
     ],
   },
   async redirects() {

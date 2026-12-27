@@ -37,6 +37,7 @@ export function GET() {
     ...storeLines,
     `- Consulta del óptico-optometrista: ${site.bookingLabel}`,
     `- Reservar cita: ${link("/#reservar")}`,
+    `- Tienda online: ${link("/tienda")}`,
     "",
     "## Servicios",
     ...site.services.map(

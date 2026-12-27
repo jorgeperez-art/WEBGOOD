@@ -15,7 +15,7 @@ export type { Store, StoreId } from "./stores";
 
 /** Un enlace del menú: una sección de la portada, o una página propia si lleva href. */
 export type NavItem = { id: SectionId; label: string; href?: string };
-export type SectionId = "inicio" | "marcas" | "novedades" | "servicios" | "reservar" | "visitanos";
+export type SectionId = "inicio" | "marcas" | "tienda" | "novedades" | "servicios" | "reservar" | "visitanos";
 
 export const site = {
   brand: {
@@ -178,6 +178,7 @@ export const site = {
   },
   nav: [
     { id: "marcas", label: "Marcas" },
+    { id: "tienda", label: "Tienda", href: "/tienda" },
     { id: "novedades", label: "Novedades", href: "/novedades" },
     { id: "servicios", label: "Servicios" },
     { id: "reservar", label: "Reservar cita" },
@@ -185,6 +186,7 @@ export const site = {
   ] satisfies NavItem[],
   /** Enlaces del pie a las páginas de contenido. */
   footerLinks: [
+    { href: "/tienda", label: "Tienda" },
     { href: "/novedades", label: "Novedades" },
     { href: "/consejos", label: "Consejos" },
     { href: "/test-fatiga-visual", label: "Test de fatiga visual" },
