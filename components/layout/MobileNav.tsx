@@ -18,7 +18,7 @@ export function MobileNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-papel pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid h-[var(--mobile-nav-h)] grid-cols-5">
+      <ul className="grid h-[var(--mobile-nav-h)] grid-cols-6">
         {site.nav.map((item) => {
           const current = item.href ? pathname.startsWith(item.href) : isHome && active === item.id;
           const isBooking = item.id === "reservar";

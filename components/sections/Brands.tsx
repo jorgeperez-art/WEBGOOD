@@ -13,7 +13,7 @@ export function Brands() {
             </h2>
           </div>
           <p className="max-w-md text-acero md:justify-self-end">
-            {site.brands.length} firmas de monturas y gafas de sol, entre otras.
+            {site.brands.length} firmas de monturas y gafas de sol, entre otras. Pulsa una marca para ver las gafas en stock.
           </p>
         </div>
         <div className="mt-12">
