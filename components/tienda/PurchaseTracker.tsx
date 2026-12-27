@@ -12,8 +12,8 @@ export function PurchaseTracker({ sessionId }: { sessionId: string | null }) {
     if (!sessionId) return;
     fetch(`/api/tienda/pedido?session_id=${encodeURIComponent(sessionId)}`)
       .then((res) => res.json())
-      .then((data: { paid?: boolean; eventId?: string; slugs?: string[]; totalCents?: number }) => {
-        if (!data.paid || !data.eventId) return;
+      .then((data: { paid?: boolean; status?: string; eventId?: string; slugs?: string[]; totalCents?: number }) => {
+        if (data.status !== "paid" || !data.eventId) return;
         trackStorePurchase({
           slugs: data.slugs ?? [],
           valueCents: data.totalCents ?? 0,

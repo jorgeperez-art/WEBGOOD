@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     if (!token || !pixelId || !raw.sessionId) return Response.json({ sent: false });
 
     const session = await retrievePaidSession(raw.sessionId);
-    if (!session || (session.payment_status !== "paid" && session.status !== "complete")) {
+    if (!session || session.payment_status !== "paid") {
       return Response.json({ sent: false });
     }
 

@@ -3,21 +3,18 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { trackStoreInitiateCheckout } from "@/lib/analytics/ads";
+import { CANARIAS_SHIPPING_ONLY } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { hydrateCart, useCart } from "./CartProvider";
-
-const OPTIONS: { id: Fulfillment; label: string; hint: string }[] = [
-  { id: "pickup_puerto", label: "Recogida en Puerto de la Cruz", hint: "Calle Blanco, 1 · Gratis" },
-  { id: "pickup_arona", label: "Recogida en Arona", hint: "Av. Antonio Domínguez, 20 · Gratis" },
-  { id: "shipping_canarias", label: "Envío a Canarias", hint: "Tarifa configurable" },
-];
+import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
 
 export function CartPageClient() {
   const { lines, setQty, remove, clear } = useCart();
   const [catalog, setCatalog] = useState<StoreProduct[]>([]);
   const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup_puerto");
+  const [postalCode, setPostalCode] = useState("");
   const [stripeReady, setStripeReady] = useState(false);
   const [shippingCents, setShippingCents] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -40,6 +37,10 @@ export function CartPageClient() {
   const wa = whatsappUrl("Hola, quiero reservar un pedido de la tienda online de goodview.");
 
   async function pay() {
+    if (!shippingReady(fulfillment, postalCode)) {
+      setError(CANARIAS_SHIPPING_ONLY);
+      return;
+    }
     setBusy(true);
     setError(null);
     trackStoreInitiateCheckout({
@@ -53,6 +54,7 @@ export function CartPageClient() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           fulfillment,
+          postalCode: fulfillment === "shipping_canarias" ? postalCode : undefined,
           items: items.map((item) => ({ slug: item.slug, qty: item.qty })),
         }),
       });
@@ -116,29 +118,15 @@ export function CartPageClient() {
       </div>
       <aside className="h-fit rounded-foto bg-papel p-6">
         <h2 className="text-lg font-light">Entrega</h2>
-        <fieldset className="mt-4 space-y-3">
-          <legend className="sr-only">Forma de entrega</legend>
-          {OPTIONS.map((option) => (
-            <label key={option.id} className="flex cursor-pointer gap-3 text-sm">
-              <input
-                type="radio"
-                name="fulfillment"
-                checked={fulfillment === option.id}
-                onChange={() => setFulfillment(option.id)}
-              />
-              <span>
-                <span className="block">{option.label}</span>
-                <span className="text-acero">
-                  {option.id === "shipping_canarias"
-                    ? shippingCents === 0
-                      ? "Gratis"
-                      : formatEuros(shippingCents)
-                    : option.hint}
-                </span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <div className="mt-4">
+          <FulfillmentFields
+            fulfillment={fulfillment}
+            postalCode={postalCode}
+            shippingCents={shippingCents}
+            onFulfillment={setFulfillment}
+            onPostalCode={setPostalCode}
+          />
+        </div>
         <dl className="mt-6 space-y-2 text-sm">
           <div className="flex justify-between">
             <dt>Productos</dt>

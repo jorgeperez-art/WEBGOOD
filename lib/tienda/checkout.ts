@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { getCatalogFresh } from "./catalog";
+import { consolidateCartLines, shippingPostalError } from "./checkout-rules";
 import { canariasShippingCents } from "./money";
 import { erpAdmin } from "./erp";
 import { getStripe, siteOrigin } from "./stripe";
@@ -8,6 +9,7 @@ import type { Fulfillment, StoreProduct } from "./types";
 
 export const checkoutSchema = z.object({
   fulfillment: z.enum(["pickup_puerto", "pickup_arona", "shipping_canarias"]),
+  postalCode: z.string().trim().max(12).optional(),
   items: z
     .array(
       z.object({
@@ -23,7 +25,7 @@ export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
 export type CheckoutResult =
   | { ok: true; url: string }
-  | { ok: false; status: number; error: string; code?: "stripe_unconfigured" | "stock" | "invalid" };
+  | { ok: false; status: number; error: string; code?: "stripe_unconfigured" | "stock" | "invalid" | "postal" };
 
 function resolveLines(catalog: StoreProduct[], items: CheckoutInput["items"]) {
   const lines: { product: StoreProduct; qty: number }[] = [];
@@ -37,6 +39,9 @@ function resolveLines(catalog: StoreProduct[], items: CheckoutInput["items"]) {
 }
 
 export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutResult> {
+  const postalError = shippingPostalError(input.fulfillment, input.postalCode);
+  if (postalError) return { ok: false, status: 400, code: "postal", error: postalError };
+
   const stripe = getStripe();
   if (!stripe) {
     return {
@@ -51,7 +56,7 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
   if (!db) return { ok: false, status: 503, error: "La tienda no está conectada al inventario." };
 
   const catalog = await getCatalogFresh();
-  const resolved = resolveLines(catalog, input.items);
+  const resolved = resolveLines(catalog, consolidateCartLines(input.items));
   if ("error" in resolved && resolved.error) {
     return { ok: false, status: 409, code: "stock", error: resolved.error };
   }
@@ -70,6 +75,8 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
       subtotal_cents: subtotal,
       total_cents: total,
       currency: "eur",
+      shipping_address:
+        fulfillment === "shipping_canarias" ? { postal_code: input.postalCode?.trim() ?? null } : null,
     })
     .select("id")
     .single();
@@ -96,18 +103,25 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
   );
   if (itemsError) {
     console.error("[tienda] líneas", itemsError.message);
+    await db.from("web_orders").delete().eq("id", order.id).eq("status", "pending");
     return { ok: false, status: 500, error: "No se ha podido preparar el pedido." };
   }
 
   const origin = siteOrigin();
-  const session = await stripe.checkout.sessions.create({
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
     mode: "payment",
     locale: "es",
     currency: "eur",
     success_url: `${origin}/tienda/pedido/exito?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/tienda/pedido/cancelado`,
     client_reference_id: order.id,
-    metadata: { order_id: order.id, fulfillment },
+    metadata: {
+      order_id: order.id,
+      fulfillment,
+      ...(fulfillment === "shipping_canarias" ? { postal_code: input.postalCode?.trim() ?? "" } : {}),
+    },
     phone_number_collection: { enabled: true },
     billing_address_collection: "auto",
     ...(fulfillment === "shipping_canarias"
@@ -135,9 +149,15 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
         },
       },
     })),
-  });
+    });
+  } catch (error) {
+    console.error("[tienda] stripe", error);
+    await db.from("web_orders").delete().eq("id", order.id).eq("status", "pending");
+    return { ok: false, status: 500, error: "No se ha podido abrir el pago." };
+  }
 
   if (!session.url) {
+    await db.from("web_orders").delete().eq("id", order.id).eq("status", "pending");
     return { ok: false, status: 500, error: "Stripe no ha devuelto la página de pago." };
   }
 

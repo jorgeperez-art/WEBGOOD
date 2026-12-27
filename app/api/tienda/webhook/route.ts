@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getStripe } from "@/lib/tienda/stripe";
-import { fulfillCheckoutSession, markCheckoutCancelled } from "@/lib/tienda/fulfill";
+import { handleCheckoutWebhook } from "@/lib/tienda/fulfill";
 
 export async function POST(request: Request) {
   await connection();
@@ -23,11 +23,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (event.type === "checkout.session.completed") {
-      await fulfillCheckoutSession(event.data.object);
-    }
-    if (event.type === "checkout.session.expired") {
-      await markCheckoutCancelled(event.data.object.id);
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded" ||
+      event.type === "checkout.session.async_payment_failed" ||
+      event.type === "checkout.session.expired"
+    ) {
+      await handleCheckoutWebhook(event.type, event.data.object);
     }
   } catch (error) {
     console.error("[tienda] webhook", error);

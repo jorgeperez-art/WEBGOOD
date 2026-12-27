@@ -1,27 +1,53 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trackStoreAddToCart, trackStoreInitiateCheckout } from "@/lib/analytics/ads";
+import { CANARIAS_SHIPPING_ONLY } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
-import type { StoreProduct } from "@/lib/tienda/types";
+import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { useCart } from "./CartProvider";
+import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
 
 export function ProductActions({ product, stripeReady }: { product: StoreProduct; stripeReady: boolean }) {
   const { add } = useCart();
+  const [qty, setQty] = useState(1);
+  const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup_puerto");
+  const [postalCode, setPostalCode] = useState("");
+  const [shippingCents, setShippingCents] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wa = whatsappUrl(`Hola, me interesa ${product.title} (${formatEuros(product.priceCents)}).`);
+  const maxQty = Math.max(1, product.stock);
+
+  useEffect(() => {
+    fetch("/api/tienda/checkout")
+      .then((response) => response.json())
+      .then((data: { shippingCents?: number }) => setShippingCents(data.shippingCents ?? 0))
+      .catch(() => undefined);
+  }, []);
 
   async function buyNow() {
+    if (!shippingReady(fulfillment, postalCode)) {
+      setError(CANARIAS_SHIPPING_ONLY);
+      return;
+    }
     setBusy(true);
     setError(null);
-    trackStoreInitiateCheckout({ slugs: [product.slug], valueCents: product.priceCents, numItems: 1 });
+    trackStoreInitiateCheckout({
+      slugs: [product.slug],
+      valueCents: product.priceCents * qty,
+      numItems: qty,
+    });
     try {
       const response = await fetch("/api/tienda/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fulfillment: "pickup_puerto", items: [{ slug: product.slug, qty: 1 }] }),
+        body: JSON.stringify({
+          fulfillment,
+          postalCode: fulfillment === "shipping_canarias" ? postalCode : undefined,
+          items: [{ slug: product.slug, qty }],
+        }),
       });
       const data = (await response.json()) as { url?: string; error?: string };
       if (!response.ok || !data.url) {
@@ -37,7 +63,28 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
   }
 
   return (
-    <div className="mt-8 space-y-3">
+    <div className="mt-8 space-y-4">
+      <div>
+        <label htmlFor="cantidad-ficha" className="text-sm">
+          Cantidad
+        </label>
+        <input
+          id="cantidad-ficha"
+          type="number"
+          min={1}
+          max={maxQty}
+          value={qty}
+          onChange={(event) => setQty(Math.min(maxQty, Math.max(1, Number(event.target.value) || 1)))}
+          className="mt-2 w-20 rounded-full border border-linea px-3 py-2 text-center"
+        />
+      </div>
+      <FulfillmentFields
+        fulfillment={fulfillment}
+        postalCode={postalCode}
+        shippingCents={shippingCents}
+        onFulfillment={setFulfillment}
+        onPostalCode={setPostalCode}
+      />
       {stripeReady ? (
         <button
           type="button"
@@ -60,8 +107,8 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
       <button
         type="button"
         onClick={() => {
-          add(product.slug, 1, product.stock);
-          trackStoreAddToCart(product, 1);
+          add(product.slug, qty, product.stock);
+          trackStoreAddToCart(product, qty);
         }}
         className="inline-flex w-full items-center justify-center rounded-full border border-cobre px-7 py-3 text-[0.8125rem] font-medium uppercase tracking-[0.14em] text-cobre hover:bg-cobre hover:text-papel"
       >
