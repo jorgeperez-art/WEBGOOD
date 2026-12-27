@@ -55,10 +55,10 @@ export function CartDrawer() {
             <ul className="space-y-5">
               {items.map((item) => (
                 <li key={item.slug} className="flex gap-4">
-                  <div className="h-20 w-16 shrink-0 overflow-hidden rounded-foto-sm bg-niebla">
+                  <div className="relative h-16 w-[5.5rem] shrink-0 overflow-hidden rounded-foto-sm bg-white p-1.5">
                     {item.product.cover && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.product.cover} alt="" className="h-full w-full object-cover" />
+                      <img src={item.product.cover} alt="" className="h-full w-full object-contain" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">

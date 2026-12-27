@@ -137,9 +137,9 @@ export function CatalogView({ products, brands }: { products: StoreProduct[]; br
           Ahora mismo no hay productos publicados con estos filtros.
         </p>
       ) : (
-        <div className="mt-12 grid gap-12 md:grid-cols-2 md:gap-x-8 lg:grid-cols-3">
+        <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-5 md:mt-12 md:grid-cols-3 lg:grid-cols-4">
           {visible.map((product, index) => (
-            <ProductCard key={product.slug} product={product} priority={index < 2} />
+            <ProductCard key={product.slug} product={product} priority={index < 4} />
           ))}
         </div>
       )}
