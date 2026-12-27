@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { addressLine, phoneTel, site, stores, tbc, type Store } from "@/content/site";
+import { addressLine, phoneTel, sanitaryRegistryLine, site, stores, tbc, type Store } from "@/content/site";
 import { images } from "@/content/images";
 import { Button } from "@/components/ui/Button";
 import { Tbc } from "@/components/ui/Tbc";
@@ -72,6 +72,11 @@ export function Visit() {
                               {value}
                             </a>
                             <span className="mt-1 block text-acero">{store.whatsappLabel}</span>
+                          </>
+                        ) : label === "Dirección" ? (
+                          <>
+                            <Tbc value={value} />
+                            <span className="mt-1 block">{sanitaryRegistryLine(store)}</span>
                           </>
                         ) : (
                           <Tbc value={value} />
