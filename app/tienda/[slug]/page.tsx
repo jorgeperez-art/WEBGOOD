@@ -39,7 +39,7 @@ export default async function Page({ params }: PageProps<"/tienda/[slug]">) {
   const pickup = product.branches.filter((branch) => branch.qty > 0);
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-5 py-8 md:grid-cols-2 md:gap-10 md:px-8 md:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20">
+    <div className="mx-auto grid max-w-[90rem] gap-6 px-5 py-8 md:grid-cols-2 md:gap-10 md:px-8 md:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20 xl:px-10">
       <ProductJsonLd product={product} />
       <ProductViewTracker
         product={{ slug: product.slug, title: product.title, priceCents: product.priceCents, category: product.category }}

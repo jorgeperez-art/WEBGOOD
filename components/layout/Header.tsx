@@ -22,11 +22,16 @@ const sizes = [
 export function Header() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const isStore = pathname.startsWith("/tienda");
   const active = useActiveSection(ids);
 
   return (
     <header className="sticky top-0 z-40 h-[var(--header-h)] border-b border-linea bg-niebla/90 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-5 md:px-8">
+      <div
+        className={`mx-auto flex h-full items-center justify-between px-5 md:px-8 ${
+          isStore ? "max-w-[90rem] xl:px-10" : "max-w-7xl"
+        }`}
+      >
         <Link href="/" aria-label="goodview, Centro óptico: inicio" className="text-cobre">
           <Logo title="" className="h-8 w-auto md:h-9" />
         </Link>

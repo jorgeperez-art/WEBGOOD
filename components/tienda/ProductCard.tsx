@@ -8,17 +8,17 @@ export function ProductCard({ product, priority = false }: { product: StoreProdu
   return (
     <article className="flex min-w-0 flex-col">
       <Link href={`/tienda/${product.slug}`} className="group block">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-foto-sm bg-white md:rounded-foto">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-foto-sm bg-white md:rounded-foto">
           {product.cover ? (
-            <div className="absolute inset-0 p-3 sm:p-5">
+            <div className="absolute inset-0 p-4 sm:p-5 xl:p-6">
               <div className="relative h-full w-full">
                 <Image
                   src={product.cover}
                   alt={product.title}
                   fill
                   priority={priority}
-                  sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                  className="object-contain transition duration-500 group-hover:scale-[1.02]"
+                  sizes="(min-width: 1280px) 18vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                  className="object-contain"
                 />
               </div>
             </div>
@@ -26,12 +26,12 @@ export function ProductCard({ product, priority = false }: { product: StoreProdu
             <div className="flex h-full items-center justify-center text-sm text-acero">Sin foto</div>
           )}
         </div>
-        <h2 className="mt-3 line-clamp-2 text-sm font-light leading-snug text-balance sm:mt-4 sm:text-base md:text-lg">
+        <h2 className="mt-3 line-clamp-2 text-sm font-light leading-snug text-balance sm:mt-3.5 sm:text-[0.95rem] xl:text-base">
           {product.title}
         </h2>
       </Link>
-      <p className="mt-1 text-sm text-cobre sm:text-base">{formatEuros(product.priceCents)}</p>
-      <p className="mt-1 text-[0.7rem] leading-snug text-acero sm:text-xs md:text-sm">
+      <p className="mt-1 text-sm text-cobre">{formatEuros(product.priceCents)}</p>
+      <p className="mt-1 text-[0.7rem] leading-snug text-acero sm:text-xs">
         {product.stock} {product.stock === 1 ? "unidad disponible" : "unidades disponibles"}
         {pickup.length > 0 ? (
           <span className="mt-0.5 block sm:mt-0 sm:inline">

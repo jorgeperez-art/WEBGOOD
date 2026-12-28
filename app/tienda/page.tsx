@@ -16,7 +16,7 @@ async function CatalogSection() {
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+    <div className="mx-auto max-w-[90rem] px-5 py-16 md:px-8 md:py-24 xl:px-10">
       <h1 className="text-4xl font-extralight tracking-tight md:text-5xl">Tienda</h1>
       <p className="mt-6 max-w-xl text-acero">
         Gafas de sol y material de lentillas con el stock real de nuestras tiendas. El precio que ves es el precio final.
