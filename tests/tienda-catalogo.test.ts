@@ -47,9 +47,10 @@ describe("visibilidad de la tienda", () => {
     assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "cristal", web_visible: true })), false);
   });
 
-  it("oculta monturas salvo web_visible true", () => {
-    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura" })), false);
+  it("publica monturas con stock y precio", () => {
+    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura" })), true);
     assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura", web_visible: true })), true);
+    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura", web_visible: false })), false);
   });
 
   it("web_visible false oculta una gafa de sol", () => {
@@ -100,6 +101,7 @@ describe("visibilidad de la tienda", () => {
     assert.equal(catalogKind({ category: "lentilla_color", isContactLens: false }), "lentillas");
     assert.equal(catalogKind({ category: "solucion", isContactLens: false }), "lentillas");
     assert.equal(catalogKind({ category: "sol", isContactLens: false }), "sol");
+    assert.equal(catalogKind({ category: "montura", isContactLens: false }), "montura");
     assert.equal(catalogKind({ category: "cristal", isContactLens: false }), "otros");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import {
   createAppointmentAction,
   getOpenDatesAction,
@@ -17,6 +17,7 @@ import { getFunnelSessionId, trackFunnelStep } from "@/lib/analytics/funnel-clie
 import { appendAttribution, persistAttributionFromLocation } from "@/components/booking/attribution-client";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { setFloatingWhatsAppStore } from "@/components/ui/WhatsAppButton";
+import { bookingNotesFromSearch, bookingReasonFromSearch } from "@/lib/booking/query";
 import { TIME_ZONE, canaryDate, weekdayOf } from "@/lib/booking/time";
 import type { Slot } from "@/lib/booking/types";
 
@@ -55,6 +56,16 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
   const [slotsError, setSlotsError] = useState("");
   const [loadingSlots, startLoading] = useTransition();
   const [agendaNote, setAgendaNote] = useState<null | "no-hours">(null);
+  const search = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener("popstate", onStoreChange);
+      return () => window.removeEventListener("popstate", onStoreChange);
+    },
+    () => window.location.search,
+    () => "",
+  );
+  const urlReason = bookingReasonFromSearch(search, site.bookingReasons);
+  const urlNotes = bookingNotesFromSearch(search);
 
   const store = stores.find((item) => item.id === storeId) ?? null;
   const reasons = store ? reasonsForStore(store) : [];
@@ -141,7 +152,8 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
     setDate("");
     setSlot(null);
     setSlots(null);
-    if (next && !next.hasWorkshop && reason.startsWith("Taller")) setReason("");
+    if (next && urlReason && reasonsForStore(next).includes(urlReason)) setReason(urlReason);
+    else if (next && !next.hasWorkshop && reason.startsWith("Taller")) setReason("");
   };
 
   const [state, formAction, sending] = useActionState<BookingState, FormData>(
@@ -353,7 +365,14 @@ export function Wizard({ initialStoreId, initialReason }: WizardProps = {}) {
               <input id="cita-email" name="email" type="email" autoComplete="email" defaultValue={values.email} className={input} />
             </Field>
             <Field id="cita-comentario" label="Comentario (opcional)" error={errors.notes} className="sm:col-span-2">
-              <textarea id="cita-comentario" name="notes" rows={3} maxLength={1000} defaultValue={values.notes} className={input} />
+              <textarea
+                id="cita-comentario"
+                name="notes"
+                rows={3}
+                maxLength={1000}
+                defaultValue={values.notes || urlNotes}
+                className={input}
+              />
             </Field>
           </div>
 

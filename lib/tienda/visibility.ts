@@ -1,11 +1,12 @@
 import type { ProductRow } from "./types";
 
-const AUTO_CATEGORIES = new Set(["sol", "lentilla", "liquido", "lentilla_color", "solucion"]);
+const AUTO_CATEGORIES = new Set(["sol", "montura", "lentilla", "liquido", "lentilla_color", "solucion"]);
 const LENTILLAS_CATEGORIES = new Set(["lentilla", "liquido", "lentilla_color", "solucion"]);
 
 /**
  * Qué filas de inventario salen en la tienda.
- * Nunca lentes oftálmicas. Monturas y accesorios solo con web_visible = true.
+ * Nunca lentes oftálmicas. Accesorios solo con web_visible = true.
+ * Monturas, sol y lentillas se auto-publican si cumplen stock, precio y visibilidad.
  */
 export function isWebVisible(row: Pick<
   ProductRow,
@@ -23,8 +24,16 @@ export function isWebVisible(row: Pick<
   return false;
 }
 
-export function catalogKind(product: { category: string | null; isContactLens: boolean }): "sol" | "lentillas" | "otros" {
+export function catalogKind(product: {
+  category: string | null;
+  isContactLens: boolean;
+}): "sol" | "montura" | "lentillas" | "otros" {
   if (product.category === "sol") return "sol";
+  if (product.category === "montura") return "montura";
   if ((product.category && LENTILLAS_CATEGORIES.has(product.category)) || product.isContactLens) return "lentillas";
   return "otros";
+}
+
+export function isOpticalFrame(product: { category: string | null }): boolean {
+  return product.category === "montura";
 }

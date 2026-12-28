@@ -4,24 +4,20 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { site } from "@/content/site";
 import { brandsMatch, resolveBrandFilter } from "@/lib/tienda/brand";
+import { CATALOG_FILTERS, defaultCatalogFilter, filterCatalogProducts } from "@/lib/tienda/filters";
 import type { CatalogFilter, StoreProduct } from "@/lib/tienda/types";
-import { catalogKind } from "@/lib/tienda/visibility";
 import { Button } from "@/components/ui/Button";
 import { ProductCard } from "./ProductCard";
-
-const FILTERS: { id: CatalogFilter; label: string }[] = [
-  { id: "todo", label: "Todo" },
-  { id: "sol", label: "Gafas de sol" },
-  { id: "lentillas", label: "Lentillas y líquidos" },
-];
 
 export function CatalogView({ products, brands }: { products: StoreProduct[]; brands: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedBrand = searchParams.get("marca")?.trim() ?? "";
+  const requestedCategory = searchParams.get("categoria")?.trim() ?? "";
   const brand = resolveBrandFilter(requestedBrand, [...brands, ...site.brands]);
-  const [filter, setFilter] = useState<CatalogFilter>("todo");
+  const [manualFilter, setManualFilter] = useState<CatalogFilter | null>(null);
+  const filter = manualFilter ?? defaultCatalogFilter({ marca: requestedBrand, categoria: requestedCategory });
   const [query, setQuery] = useState("");
 
   const brandOptions = useMemo(() => {
@@ -35,16 +31,10 @@ export function CatalogView({ products, brands }: { products: StoreProduct[]; br
     [products, brand],
   );
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return brandStock.filter((product) => {
-      if (filter !== "todo" && catalogKind(product) !== filter) return false;
-      if (!q) return true;
-      return [product.title, product.brand, product.model, product.color, product.sku]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q));
-    });
-  }, [brandStock, filter, query]);
+  const visible = useMemo(
+    () => filterCatalogProducts(brandStock, { filter, query }),
+    [brandStock, filter, query],
+  );
 
   function setBrand(next: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -60,13 +50,13 @@ export function CatalogView({ products, brands }: { products: StoreProduct[]; br
     <div>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tipo de producto">
-          {FILTERS.map((item) => (
+          {CATALOG_FILTERS.map((item) => (
             <button
               key={item.id}
               type="button"
               role="tab"
               aria-selected={filter === item.id}
-              onClick={() => setFilter(item.id)}
+              onClick={() => setManualFilter(item.id)}
               className={`rounded-full border px-4 py-2 text-[0.75rem] font-medium uppercase tracking-[0.14em] ${
                 filter === item.id ? "border-cobre bg-cobre text-papel" : "border-linea text-tinta hover:border-cobre"
               }`}

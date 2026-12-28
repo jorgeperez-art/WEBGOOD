@@ -8,10 +8,12 @@ import {
   preferredFulfillment,
 } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
+import { isOpticalFrame } from "@/lib/tienda/frame";
 import { isMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { useCart } from "./CartProvider";
+import { FrameGraduationButton } from "./FrameGraduation";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
 import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
@@ -128,6 +130,7 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
       >
         Añadir al carrito
       </button>
+      {isOpticalFrame(product) && <FrameGraduationButton product={product} />}
       {error && <p className="text-sm text-cobre">{error}</p>}
     </div>
   );
