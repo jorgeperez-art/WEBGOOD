@@ -37,7 +37,12 @@ export function GET() {
     ...storeLines,
     `- Consulta del óptico-optometrista: ${site.bookingLabel}`,
     `- Reservar cita: ${link("/#reservar")}`,
-    `- Tienda online: ${link("/tienda")}`,
+    "",
+    "## Tienda online",
+    `- Catálogo: ${link("/tienda")}`,
+    "- Stock real disponible en Tenerife: Puerto de la Cruz y Arona.",
+    "- Recogida en tienda o envío en Canarias.",
+    "- Precio final, sin IGIC añadido.",
     "",
     "## Servicios",
     ...site.services.map(

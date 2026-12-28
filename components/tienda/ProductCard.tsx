@@ -30,6 +30,9 @@ export function ProductCard({ product, priority = false }: { product: StoreProdu
           {product.title}
         </h2>
       </Link>
+      {product.webDescription && (
+        <p className="mt-2 line-clamp-2 text-sm text-acero">{product.webDescription}</p>
+      )}
       <p className="mt-1 text-sm text-cobre">{formatEuros(product.priceCents)}</p>
       <p className="mt-1 text-[0.7rem] leading-snug text-acero sm:text-xs">
         {product.stock} {product.stock === 1 ? "unidad disponible" : "unidades disponibles"}

@@ -66,7 +66,10 @@ Puerto, Arona y el almacén central. El `sale_price` es el precio final: no se s
 Antes de producción, aplica en el **Supabase del ERP** (`wtcpsfrhhhcwidnhebda`):
 
 1. `supabase/migrations/0003_tienda_web_up.sql`
-2. Para revertir: `supabase/migrations/0003_tienda_web_down.sql`
+2. `supabase/migrations/0004_web_description_up.sql` (columna `web_description` y vista `web_catalog_products`)
+3. Para revertir: `0004_web_description_down.sql` y después `0003_tienda_web_down.sql`
+
+Si `web_description` aún no existe, la tienda sigue funcionando: lee el catálogo sin esa columna y muestra un texto factual con marca, modelo y disponibilidad.
 
 Variables nuevas: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CANARIAS_SHIPPING_CENTS` (por defecto `0`).
 Webhook de Stripe: `https://goodview.es/api/tienda/webhook`, evento `checkout.session.completed`.

@@ -22,6 +22,7 @@ function row(partial: Partial<ProductRow> & Pick<ProductRow, "id" | "branch_id">
     image_url: null,
     image_urls: [],
     web_visible: null,
+    web_description: null,
     active: true,
     lens_sphere: null,
     lens_cylinder: null,
@@ -68,6 +69,22 @@ describe("agrupación multi-almacén", () => {
     assert.equal(products[0].stock, 3);
     assert.equal(products[0].branches.find((b) => b.slug === "puerto-de-la-cruz")?.qty, 1);
     assert.equal(products[0].branches.find((b) => b.slug === "arona")?.qty, 2);
+    assert.equal(products[0].webDescription, null);
+    assert.match(products[0].description, /Ray-Ban RB2140/);
+    assert.match(products[0].description, /GoodView Tenerife/);
+  });
+
+  it("usa web_description cuando el ERP la trae", () => {
+    const products = groupCatalog([
+      row({
+        id: "1",
+        branch_id: "11111111-1111-4111-8111-111111111111",
+        sku: "RB2140",
+        web_description: "Ray-Ban Aviator en stock en goodview Tenerife.",
+      }),
+    ]);
+    assert.equal(products[0].webDescription, "Ray-Ban Aviator en stock en goodview Tenerife.");
+    assert.equal(products[0].description, "Ray-Ban Aviator en stock en goodview Tenerife.");
   });
 
   it("agrupa por barcode antes que por atributos", () => {
