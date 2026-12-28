@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatEuros } from "@/lib/tienda/money";
+import { cartIncludesMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { StoreProduct } from "@/lib/tienda/types";
 import { hydrateCart, useCart } from "./CartProvider";
 import { CouponFields, type AppliedCoupon } from "./CouponFields";
+import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
 export function CartDrawer() {
   const { lines, open, setOpen, setQty, remove } = useCart();
@@ -34,6 +36,7 @@ export function CartDrawer() {
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
   const discountCents = coupon ? Math.round(coupon.discountAmount * 100) : 0;
   const total = Math.max(0, subtotal - discountCents);
+  const metaGlasses = cartIncludesMetaSmartGlasses(items.map((item) => item.product));
 
   return (
     <div className="fixed inset-0 z-50">
@@ -112,6 +115,7 @@ export function CartDrawer() {
             </div>
           </dl>
           <p className="mt-1 text-xs text-acero">Precio final. Sin IGIC añadido.</p>
+          {metaGlasses && <MetaSmartGlassesNotice className="mt-4" />}
           <Link
             href="/tienda/carrito"
             onClick={() => setOpen(false)}

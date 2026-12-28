@@ -193,6 +193,8 @@ export const site = {
   ],
   legalPages: [
     { href: "/aviso-legal", label: "Aviso legal" },
+    { href: "/condiciones-de-compra", label: "Condiciones de compra" },
+    { href: "/devoluciones", label: "Devoluciones" },
     { href: "/privacidad", label: "Privacidad" },
     { href: "/cookies", label: "Cookies" },
   ],

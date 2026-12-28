@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { trackStoreInitiateCheckout } from "@/lib/analytics/ads";
-import { CANARIAS_SHIPPING_ONLY } from "@/lib/tienda/checkout-rules";
+import {
+  availableFulfillments,
+  CANARIAS_SHIPPING_ONLY,
+  preferredFulfillment,
+} from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
+import { cartIncludesMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { hydrateCart, useCart } from "./CartProvider";
 import { CartTotals, CouponFields, type AppliedCoupon } from "./CouponFields";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
+import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
 export function CartPageClient() {
   const { lines, setQty, remove, clear, couponCode } = useCart();
@@ -33,14 +39,20 @@ export function CartPageClient() {
   }, []);
 
   const items = useMemo(() => hydrateCart(lines, catalog), [lines, catalog]);
+  const available = useMemo(
+    () => availableFulfillments(items.map((item) => ({ qty: item.qty, branches: item.product.branches }))),
+    [items],
+  );
+  const selectedFulfillment = preferredFulfillment(fulfillment, available);
+  const metaGlasses = cartIncludesMetaSmartGlasses(items.map((item) => item.product));
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
-  const shipping = fulfillment === "shipping_canarias" ? shippingCents : 0;
+  const shipping = selectedFulfillment === "shipping_canarias" ? shippingCents : 0;
   const discountCents = coupon ? Math.round(coupon.discountAmount * 100) : 0;
   const total = Math.max(0, subtotal - discountCents) + shipping;
   const wa = whatsappUrl("Hola, quiero reservar un pedido de la tienda online de goodview.");
 
   async function pay() {
-    if (!shippingReady(fulfillment, postalCode)) {
+    if (!shippingReady(selectedFulfillment, postalCode)) {
       setError(CANARIAS_SHIPPING_ONLY);
       return;
     }
@@ -56,8 +68,8 @@ export function CartPageClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          fulfillment,
-          postalCode: fulfillment === "shipping_canarias" ? postalCode : undefined,
+          fulfillment: selectedFulfillment,
+          postalCode: selectedFulfillment === "shipping_canarias" ? postalCode : undefined,
           items: items.map((item) => ({ slug: item.slug, qty: item.qty })),
           couponCode: coupon?.code ?? couponCode ?? undefined,
         }),
@@ -124,7 +136,8 @@ export function CartPageClient() {
         <h2 className="text-lg font-light">Entrega</h2>
         <div className="mt-4">
           <FulfillmentFields
-            fulfillment={fulfillment}
+            fulfillment={selectedFulfillment}
+            available={available}
             postalCode={postalCode}
             shippingCents={shippingCents}
             onFulfillment={setFulfillment}
@@ -134,6 +147,7 @@ export function CartPageClient() {
         <CouponFields items={items} shippingCents={shipping} onQuote={setCoupon} />
         <CartTotals subtotalCents={subtotal} shippingCents={shipping} coupon={coupon} />
         <p className="mt-2 text-xs text-acero">Precio final. Goodview no suma IGIC ni IVA.</p>
+        {metaGlasses && <MetaSmartGlassesNotice className="mt-4" />}
         {stripeReady ? (
           <button
             type="button"

@@ -1,3 +1,5 @@
+import type { Fulfillment } from "./types";
+
 export const CANARIAS_POSTAL_CODE = /^(35|38)\d{3}$/;
 
 export const CANARIAS_SHIPPING_ONLY =
@@ -27,6 +29,95 @@ export function shippingPostalError(
   if (fulfillment !== "shipping_canarias") return null;
   if (isCanariasPostalCode(postalCode)) return null;
   return CANARIAS_SHIPPING_ONLY;
+}
+
+export type BranchStockQty = {
+  slug: string;
+  qty: number;
+};
+
+export type FulfillmentStockLine = {
+  qty: number;
+  branches: readonly BranchStockQty[];
+};
+
+const PICKUP_BRANCH_SLUG = {
+  pickup_puerto: "puerto-de-la-cruz",
+  pickup_arona: "arona",
+} as const;
+
+const PICKUP_BRANCH_NAME = {
+  pickup_puerto: "Puerto de la Cruz",
+  pickup_arona: "Arona",
+} as const;
+
+export function branchStockQty(branches: readonly BranchStockQty[], slug: string): number {
+  return branches.find((branch) => branch.slug === slug)?.qty ?? 0;
+}
+
+/** Recogida solo si cada línea cabe en el stock de esa tienda. El almacén central no cuenta. */
+export function cartFitsPickupBranch(lines: readonly FulfillmentStockLine[], branchSlug: string): boolean {
+  if (lines.length === 0) return false;
+  return lines.every((line) => line.qty > 0 && branchStockQty(line.branches, branchSlug) >= line.qty);
+}
+
+/**
+ * Opciones de entrega del carrito o de la ficha.
+ * El envío a domicilio (Canarias) siempre está disponible.
+ * La recogida en Puerto o en Arona solo aparece si esa tienda tiene stock suficiente.
+ */
+export function availableFulfillments(lines: readonly FulfillmentStockLine[]): Fulfillment[] {
+  const options: Fulfillment[] = [];
+  if (cartFitsPickupBranch(lines, PICKUP_BRANCH_SLUG.pickup_puerto)) options.push("pickup_puerto");
+  if (cartFitsPickupBranch(lines, PICKUP_BRANCH_SLUG.pickup_arona)) options.push("pickup_arona");
+  options.push("shipping_canarias");
+  return options;
+}
+
+export function preferredFulfillment(current: Fulfillment, available: readonly Fulfillment[]): Fulfillment {
+  if (available.includes(current)) return current;
+  return available[0] ?? "shipping_canarias";
+}
+
+export function pickupBranchName(fulfillment: string): string | null {
+  if (fulfillment === "pickup_puerto" || fulfillment === "pickup_arona") {
+    return PICKUP_BRANCH_NAME[fulfillment];
+  }
+  return null;
+}
+
+/** Rechaza una recogida si la tienda elegida no tiene stock de cada línea. */
+export function pickupFulfillmentError(
+  fulfillment: string,
+  lines: readonly FulfillmentStockLine[],
+): string | null {
+  if (fulfillment === "shipping_canarias") return null;
+  if (availableFulfillments(lines).includes(fulfillment as Fulfillment)) return null;
+  if (fulfillment === "pickup_puerto") {
+    return "No hay stock suficiente en Puerto de la Cruz para recoger este pedido.";
+  }
+  if (fulfillment === "pickup_arona") {
+    return "No hay stock suficiente en Arona para recoger este pedido.";
+  }
+  return "Esa forma de entrega no está disponible.";
+}
+
+/** Metadatos de Stripe: la forma de entrega y, si hay recogida, la tienda elegida. */
+export function checkoutStripeMetadata(input: {
+  orderId: string;
+  fulfillment: Fulfillment;
+  postalCode?: string | null;
+}): Record<string, string> {
+  const metadata: Record<string, string> = {
+    order_id: input.orderId,
+    fulfillment: input.fulfillment,
+  };
+  const branch = pickupBranchName(input.fulfillment);
+  if (branch) metadata.pickup_branch = branch;
+  if (input.fulfillment === "shipping_canarias") {
+    metadata.postal_code = input.postalCode?.trim() ?? "";
+  }
+  return metadata;
 }
 
 export type WebhookAction = "fulfill" | "hold" | "cancel" | "ignore";
