@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+    <div className="mx-auto max-w-[90rem] px-5 py-16 md:px-8 md:py-24 xl:px-10">
       <h1 className="text-4xl font-extralight tracking-tight md:text-5xl">Carrito</h1>
       <div className="mt-12">
         <CartPageClient />

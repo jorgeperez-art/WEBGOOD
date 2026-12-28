@@ -1,13 +1,21 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { addressLine, site, stores } from "@/content/site";
 import { Logo } from "@/components/ui/Logo";
 import { Tbc } from "@/components/ui/Tbc";
 import { CookieSettingsLink } from "@/components/analytics/CookieBanner";
 
 export function Footer() {
+  const isStore = usePathname().startsWith("/tienda");
   return (
     <footer className="border-t border-linea bg-papel">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1fr_auto] md:items-end md:px-8">
+      <div
+        className={`mx-auto grid gap-10 px-5 py-14 md:grid-cols-[1fr_auto] md:items-end md:px-8 ${
+          isStore ? "max-w-[90rem] xl:px-10" : "max-w-7xl"
+        }`}
+      >
         <div className="space-y-5">
           <Logo className="h-10 w-auto text-cobre" />
           <p className="text-sm text-acero">

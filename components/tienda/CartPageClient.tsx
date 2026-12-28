@@ -85,10 +85,10 @@ export function CartPageClient() {
           <ul className="space-y-6">
             {items.map((item) => (
               <li key={item.slug} className="flex gap-4 border-b border-linea pb-6">
-                <div className="h-24 w-20 shrink-0 overflow-hidden rounded-foto-sm bg-papel">
+                <div className="relative h-[4.5rem] w-24 shrink-0 overflow-hidden rounded-foto-sm bg-white p-1.5">
                   {item.product.cover && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.product.cover} alt="" className="h-full w-full object-cover" />
+                    <img src={item.product.cover} alt="" className="h-full w-full object-contain" />
                   )}
                 </div>
                 <div className="flex-1">

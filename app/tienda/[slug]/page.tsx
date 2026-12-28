@@ -39,18 +39,20 @@ export default async function Page({ params }: PageProps<"/tienda/[slug]">) {
   const pickup = product.branches.filter((branch) => branch.qty > 0);
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 md:gap-16 md:px-8 md:py-24">
+    <div className="mx-auto grid max-w-[90rem] gap-6 px-5 py-8 md:grid-cols-2 md:gap-10 md:px-8 md:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20 xl:px-10">
       <ProductJsonLd product={product} />
       <ProductViewTracker
         product={{ slug: product.slug, title: product.title, priceCents: product.priceCents, category: product.category }}
       />
-      <ProductGallery images={product.images} title={product.title} />
-      <div>
+      <div className="lg:col-span-7">
+        <ProductGallery images={product.images} title={product.title} />
+      </div>
+      <div className="lg:col-span-5">
         <p className="text-xs uppercase tracking-[0.16em] text-acero">{product.brand ?? "goodview"}</p>
-        <h1 className="mt-2 text-4xl font-extralight tracking-tight">{product.title}</h1>
-        <p className="mt-4 text-2xl text-cobre">{formatEuros(product.priceCents)}</p>
+        <h1 className="mt-2 text-3xl font-extralight tracking-tight md:text-4xl">{product.title}</h1>
+        <p className="mt-3 text-2xl text-cobre md:mt-4">{formatEuros(product.priceCents)}</p>
         <p className="mt-1 text-sm text-acero">Precio final. Sin IGIC añadido.</p>
-        <dl className="mt-8 space-y-2 text-sm">
+        <dl className="mt-6 space-y-2 text-sm md:mt-8">
           {product.model && (
             <div className="flex gap-3">
               <dt className="w-28 text-acero">Modelo</dt>
