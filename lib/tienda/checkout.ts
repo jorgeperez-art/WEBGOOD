@@ -1,7 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { getCatalogFresh } from "./catalog";
-import { consolidateCartLines, shippingPostalError } from "./checkout-rules";
+import {
+  checkoutStripeMetadata,
+  consolidateCartLines,
+  pickupFulfillmentError,
+  shippingPostalError,
+} from "./checkout-rules";
 import { canariasShippingCents } from "./money";
 import { erpAdmin } from "./erp";
 import { getStripe, siteOrigin } from "./stripe";
@@ -62,6 +67,11 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
   }
   const lines = resolved.lines!;
   const fulfillment = input.fulfillment as Fulfillment;
+  const pickupError = pickupFulfillmentError(
+    fulfillment,
+    lines.map((line) => ({ qty: line.qty, branches: line.product.branches })),
+  );
+  if (pickupError) return { ok: false, status: 409, code: "stock", error: pickupError };
   const shippingCents = fulfillment === "shipping_canarias" ? canariasShippingCents() : 0;
   const subtotal = lines.reduce((sum, line) => sum + line.product.priceCents * line.qty, 0);
   const total = subtotal + shippingCents;
@@ -117,11 +127,11 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
     success_url: `${origin}/tienda/pedido/exito?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/tienda/pedido/cancelado`,
     client_reference_id: order.id,
-    metadata: {
-      order_id: order.id,
+    metadata: checkoutStripeMetadata({
+      orderId: order.id,
       fulfillment,
-      ...(fulfillment === "shipping_canarias" ? { postal_code: input.postalCode?.trim() ?? "" } : {}),
-    },
+      postalCode: input.postalCode,
+    }),
     phone_number_collection: { enabled: true },
     billing_address_collection: "auto",
     ...(fulfillment === "shipping_canarias"

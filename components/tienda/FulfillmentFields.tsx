@@ -7,28 +7,31 @@ import type { Fulfillment } from "@/lib/tienda/types";
 const OPTIONS: { id: Fulfillment; label: string; hint: string }[] = [
   { id: "pickup_puerto", label: "Recogida en Puerto de la Cruz", hint: "Calle Blanco, 1 · Gratis" },
   { id: "pickup_arona", label: "Recogida en Arona", hint: "Av. Antonio Domínguez, 20 · Gratis" },
-  { id: "shipping_canarias", label: "Envío a Canarias", hint: "Tarifa configurable" },
+  { id: "shipping_canarias", label: "Envío a domicilio", hint: "Solo Canarias · Tarifa configurable" },
 ];
 
 export function FulfillmentFields({
   fulfillment,
+  available,
   postalCode,
   shippingCents,
   onFulfillment,
   onPostalCode,
 }: {
   fulfillment: Fulfillment;
+  available: readonly Fulfillment[];
   postalCode: string;
   shippingCents: number;
   onFulfillment: (value: Fulfillment) => void;
   onPostalCode: (value: string) => void;
 }) {
   const postalInvalid = fulfillment === "shipping_canarias" && postalCode.trim() !== "" && !isCanariasPostalCode(postalCode);
+  const options = OPTIONS.filter((option) => available.includes(option.id));
 
   return (
     <fieldset className="space-y-3">
       <legend className="sr-only">Forma de entrega</legend>
-      {OPTIONS.map((option) => (
+      {options.map((option) => (
         <label key={option.id} className="flex cursor-pointer gap-3 text-sm">
           <input
             type="radio"
@@ -39,7 +42,7 @@ export function FulfillmentFields({
           <span>
             <span className="block">{option.label}</span>
             <span className="text-acero">
-              {option.id === "shipping_canarias" ? (shippingCents === 0 ? "Gratis" : formatEuros(shippingCents)) : option.hint}
+              {option.id === "shipping_canarias" ? (shippingCents === 0 ? "Gratis · Solo Canarias" : `${formatEuros(shippingCents)} · Solo Canarias`) : option.hint}
             </span>
           </span>
         </label>

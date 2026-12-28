@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { site } from "@/content/site";
 import { Tbc } from "@/components/ui/Tbc";
 
 /** Plantilla de página legal. El texto definitivo lo debe redactar o revisar un profesional. */
-export function LegalPage({ title }: { title: string }) {
+export function LegalPage({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <article className="mx-auto max-w-3xl px-5 py-20 md:px-8 md:py-28">
       <h1 className="text-3xl font-extralight tracking-tight md:text-4xl">{title}</h1>
@@ -27,6 +28,7 @@ export function LegalPage({ title }: { title: string }) {
       <p className="mt-10">
         <Tbc value={`[Texto de ${title.toLowerCase()} por confirmar]`} />
       </p>
+      {children}
     </article>
   );
 }
