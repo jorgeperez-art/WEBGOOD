@@ -39,6 +39,12 @@ export function OrderConfirmation({ summary }: { summary: OrderSummary }) {
               <span>{formatEuros(item.unitPriceCents * item.quantity)}</span>
             </li>
           ))}
+          {summary.discountAmount > 0 && (
+            <li className="flex justify-between pt-2 text-cobre">
+              <span>Descuento{summary.couponCode ? ` (${summary.couponCode})` : ""}</span>
+              <span>−{formatEuros(Math.round(summary.discountAmount * 100))}</span>
+            </li>
+          )}
           <li className="flex justify-between pt-2 font-medium">
             <span>Total final</span>
             <span>{formatEuros(summary.totalCents)}</span>

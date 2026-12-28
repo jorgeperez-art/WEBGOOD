@@ -110,6 +110,8 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
     }));
     const webDescription = webDescriptionOf(list);
     products.push({
+      id: primary.id,
+      ids: list.map((row) => row.id),
       slug,
       groupKey: key,
       title,

@@ -68,7 +68,8 @@ Antes de producción, aplica en el **Supabase del ERP** (`wtcpsfrhhhcwidnhebda`)
 1. `supabase/migrations/0003_tienda_web_up.sql`
 2. `supabase/migrations/0004_web_description_up.sql` (columna `web_description` y vista `web_catalog_products`)
 3. `supabase/migrations/0005_tienda_categorias_up.sql` (auto-publica `lentilla_color` y `solucion`)
-4. Para revertir: `0005_tienda_categorias_down.sql`, después `0004_web_description_down.sql` y `0003_tienda_web_down.sql`
+4. `supabase/migrations/0006_cupones_web_up.sql` (cupones `discount_coupons`, columnas en `web_orders` y RPC `increment_coupon_usage`)
+5. Para revertir: `0006_cupones_web_down.sql`, después `0005_tienda_categorias_down.sql`, `0004_web_description_down.sql` y `0003_tienda_web_down.sql`
 
 Si `web_description` aún no existe, la tienda sigue funcionando: lee el catálogo sin esa columna y muestra un texto factual con marca, modelo y disponibilidad.
 

@@ -13,11 +13,12 @@ import { cartIncludesMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { hydrateCart, useCart } from "./CartProvider";
+import { CartTotals, CouponFields, type AppliedCoupon } from "./CouponFields";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
 import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
 export function CartPageClient() {
-  const { lines, setQty, remove, clear } = useCart();
+  const { lines, setQty, remove, clear, couponCode } = useCart();
   const [catalog, setCatalog] = useState<StoreProduct[]>([]);
   const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup_puerto");
   const [postalCode, setPostalCode] = useState("");
@@ -25,6 +26,7 @@ export function CartPageClient() {
   const [shippingCents, setShippingCents] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
 
   useEffect(() => {
     Promise.all([fetch("/api/tienda/catalogo").then((r) => r.json()), fetch("/api/tienda/checkout").then((r) => r.json())])
@@ -45,7 +47,8 @@ export function CartPageClient() {
   const metaGlasses = cartIncludesMetaSmartGlasses(items.map((item) => item.product));
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
   const shipping = selectedFulfillment === "shipping_canarias" ? shippingCents : 0;
-  const total = subtotal + shipping;
+  const discountCents = coupon ? Math.round(coupon.discountAmount * 100) : 0;
+  const total = Math.max(0, subtotal - discountCents) + shipping;
   const wa = whatsappUrl("Hola, quiero reservar un pedido de la tienda online de goodview.");
 
   async function pay() {
@@ -68,6 +71,7 @@ export function CartPageClient() {
           fulfillment: selectedFulfillment,
           postalCode: selectedFulfillment === "shipping_canarias" ? postalCode : undefined,
           items: items.map((item) => ({ slug: item.slug, qty: item.qty })),
+          couponCode: coupon?.code ?? couponCode ?? undefined,
         }),
       });
       const data = (await response.json()) as { url?: string; error?: string };
@@ -140,20 +144,8 @@ export function CartPageClient() {
             onPostalCode={setPostalCode}
           />
         </div>
-        <dl className="mt-6 space-y-2 text-sm">
-          <div className="flex justify-between">
-            <dt>Productos</dt>
-            <dd>{formatEuros(subtotal)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Entrega</dt>
-            <dd>{shipping === 0 ? "Gratis" : formatEuros(shipping)}</dd>
-          </div>
-          <div className="flex justify-between font-medium">
-            <dt>Total final</dt>
-            <dd>{formatEuros(total)}</dd>
-          </div>
-        </dl>
+        <CouponFields items={items} shippingCents={shipping} onQuote={setCoupon} />
+        <CartTotals subtotalCents={subtotal} shippingCents={shipping} coupon={coupon} />
         <p className="mt-2 text-xs text-acero">Precio final. Goodview no suma IGIC ni IVA.</p>
         {metaGlasses && <MetaSmartGlassesNotice className="mt-4" />}
         {stripeReady ? (

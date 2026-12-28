@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, 
 import type { CartLine, StoreProduct } from "@/lib/tienda/types";
 
 const STORAGE_KEY = "gv_tienda_carrito_v1";
+const COUPON_KEY = "gv_tienda_cupon_v1";
 const EMPTY: CartLine[] = [];
 
 type CartContextValue = {
@@ -15,11 +16,14 @@ type CartContextValue = {
   remove: (slug: string) => void;
   clear: () => void;
   count: number;
+  couponCode: string | null;
+  setCouponCode: (code: string | null) => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 let memory: CartLine[] = EMPTY;
+let couponMemory: string | null | undefined;
 let drawerOpen = false;
 const listeners = new Set<() => void>();
 
@@ -47,10 +51,31 @@ function read(): CartLine[] {
   return memory;
 }
 
+function readCoupon(): string | null {
+  if (typeof window === "undefined") return null;
+  if (couponMemory === undefined) {
+    const raw = window.localStorage.getItem(COUPON_KEY)?.trim().toUpperCase() ?? "";
+    couponMemory = raw || null;
+  }
+  return couponMemory;
+}
+
 function write(lines: CartLine[]) {
   memory = lines.length ? lines : EMPTY;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memory === EMPTY ? [] : memory));
+  } catch {
+    /* almacenamiento no disponible */
+  }
+  emit();
+}
+
+function writeCoupon(code: string | null) {
+  const next = code?.trim().toUpperCase() || null;
+  couponMemory = next;
+  try {
+    if (next) window.localStorage.setItem(COUPON_KEY, next);
+    else window.localStorage.removeItem(COUPON_KEY);
   } catch {
     /* almacenamiento no disponible */
   }
@@ -65,6 +90,7 @@ function subscribe(listener: () => void) {
 export function CartProvider({ children }: { children: ReactNode }) {
   const lines = useSyncExternalStore(subscribe, read, () => EMPTY);
   const open = useSyncExternalStore(subscribe, () => drawerOpen, () => false);
+  const couponCode = useSyncExternalStore(subscribe, readCoupon, () => null);
 
   const setOpen = useCallback((next: boolean) => {
     drawerOpen = next;
@@ -95,13 +121,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     write(read().filter((line) => line.slug !== slug));
   }, []);
 
-  const clear = useCallback(() => write([]), []);
+  const clear = useCallback(() => {
+    write([]);
+    writeCoupon(null);
+  }, []);
+
+  const setCouponCode = useCallback((code: string | null) => writeCoupon(code), []);
 
   const count = useMemo(() => lines.reduce((sum, line) => sum + line.qty, 0), [lines]);
 
   const value = useMemo(
-    () => ({ lines, open, setOpen, add, setQty, remove, clear, count }),
-    [lines, open, setOpen, add, setQty, remove, clear, count],
+    () => ({ lines, open, setOpen, add, setQty, remove, clear, count, couponCode, setCouponCode }),
+    [lines, open, setOpen, add, setQty, remove, clear, count, couponCode, setCouponCode],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
