@@ -9,7 +9,9 @@ import {
 } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
 import { isMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
+import { monturaProductActions } from "@/lib/tienda/montura";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
+import { Button } from "@/components/ui/Button";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { useCart } from "./CartProvider";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
@@ -31,6 +33,7 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
   );
   const selectedFulfillment = preferredFulfillment(fulfillment, available);
   const metaGlasses = isMetaSmartGlasses(product);
+  const monturaActions = monturaProductActions(product);
 
   useEffect(() => {
     fetch("/api/tienda/checkout")
@@ -128,6 +131,11 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
       >
         Añadir al carrito
       </button>
+      {monturaActions.bookingHref && monturaActions.bookingLabel && (
+        <Button href={monturaActions.bookingHref} variant="line" className="w-full">
+          {monturaActions.bookingLabel}
+        </Button>
+      )}
       {error && <p className="text-sm text-cobre">{error}</p>}
     </div>
   );

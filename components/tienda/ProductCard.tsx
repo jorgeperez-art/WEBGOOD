@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatEuros } from "@/lib/tienda/money";
+import { isMontura } from "@/lib/tienda/montura";
 import type { StoreProduct } from "@/lib/tienda/types";
 
 export function ProductCard({ product, priority = false }: { product: StoreProduct; priority?: boolean }) {
   const pickup = product.branches.filter((branch) => branch.pickup && branch.qty > 0);
+  const montura = isMontura(product);
   return (
     <article className="flex min-w-0 flex-col">
       <Link href={`/tienda/${product.slug}`} className="group block">
@@ -33,7 +35,9 @@ export function ProductCard({ product, priority = false }: { product: StoreProdu
       {product.webDescription && (
         <p className="mt-2 line-clamp-2 text-sm text-acero">{product.webDescription}</p>
       )}
-      <p className="mt-1 text-sm text-cobre">{formatEuros(product.priceCents)}</p>
+      <p className="mt-1 text-sm text-cobre">
+        {montura ? `PVP ${formatEuros(product.priceCents)}` : formatEuros(product.priceCents)}
+      </p>
       <p className="mt-1 text-[0.7rem] leading-snug text-acero sm:text-xs">
         {product.stock} {product.stock === 1 ? "unidad disponible" : "unidades disponibles"}
         {pickup.length > 0 ? (
