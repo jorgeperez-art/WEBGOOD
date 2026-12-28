@@ -8,7 +8,7 @@ export type BranchSlug = (typeof BRANCHES)[number]["slug"];
 
 export type Fulfillment = "pickup_puerto" | "pickup_arona" | "shipping_canarias";
 
-export type CatalogFilter = "todo" | "sol" | "lentillas";
+export type CatalogFilter = "todo" | "sol" | "montura" | "lentillas";
 
 export type ProductRow = {
   id: string;

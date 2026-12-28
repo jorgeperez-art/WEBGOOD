@@ -40,7 +40,7 @@ export function GET() {
     "",
     "## Tienda online",
     `- Catálogo: ${link("/tienda")}`,
-    "- Stock real disponible en Tenerife: Puerto de la Cruz y Arona.",
+    "- Gafas de sol, monturas y lentillas con stock real en Tenerife: Puerto de la Cruz y Arona.",
     "- Recogida en tienda o envío en Canarias.",
     "- Precio final, sin IGIC añadido.",
     "",

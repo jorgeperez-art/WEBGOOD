@@ -6,6 +6,8 @@ import { ProductViewTracker } from "@/components/tienda/ProductViewTracker";
 import { MetaSmartGlassesNotice } from "@/components/tienda/MetaSmartGlassesNotice";
 import { getCatalog, getProductBySlug } from "@/lib/tienda/catalog";
 import { metaDescription } from "@/lib/tienda/description";
+import { FramePriceNote } from "@/components/tienda/FrameGraduation";
+import { isOpticalFrame } from "@/lib/tienda/frame";
 import { ProductJsonLd } from "@/lib/tienda/json-ld";
 import { formatEuros, stripeConfigured } from "@/lib/tienda/money";
 import { isMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
@@ -60,8 +62,14 @@ export default async function Page({ params }: PageProps<"/tienda/[slug]">) {
       <div className="lg:col-span-5">
         <p className="text-xs uppercase tracking-[0.16em] text-acero">{product.brand ?? "goodview"}</p>
         <h1 className="mt-2 text-3xl font-extralight tracking-tight md:text-4xl">{product.title}</h1>
-        <p className="mt-3 text-2xl text-cobre md:mt-4">{formatEuros(product.priceCents)}</p>
-        <p className="mt-1 text-sm text-acero">Precio final. Sin IGIC añadido.</p>
+        <p className="mt-3 text-2xl text-cobre md:mt-4">
+          {isOpticalFrame(product) ? `PVP ${formatEuros(product.priceCents)}` : formatEuros(product.priceCents)}
+        </p>
+        {isOpticalFrame(product) ? (
+          <FramePriceNote />
+        ) : (
+          <p className="mt-1 text-sm text-acero">Precio final. Sin IGIC añadido.</p>
+        )}
         {isMetaSmartGlasses(product) && <MetaSmartGlassesNotice className="mt-6" />}
         <p className="mt-6 max-w-prose whitespace-pre-line text-acero">{product.description}</p>
         <dl className="mt-6 space-y-2 text-sm md:mt-8">
