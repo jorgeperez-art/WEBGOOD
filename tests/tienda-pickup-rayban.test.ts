@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RayBanMetaNotice } from "../components/tienda/RayBanMetaNotice";
+import { MetaSmartGlassesNotice } from "../components/tienda/MetaSmartGlassesNotice";
 import {
   availableFulfillments,
   checkoutStripeMetadata,
@@ -10,10 +10,10 @@ import {
   preferredFulfillment,
 } from "../lib/tienda/checkout-rules";
 import {
-  cartIncludesRayBanMeta,
-  isRayBanMetaProduct,
-  RAYBAN_META_NOTICE,
-} from "../lib/tienda/rayban-meta";
+  cartIncludesMetaSmartGlasses,
+  isMetaSmartGlasses,
+  META_GLASSES_NOTICE,
+} from "../lib/tienda/meta-glasses";
 
 function branches(puerto: number, arona: number, almacen = 0) {
   return [
@@ -98,43 +98,57 @@ describe("metadatos de Stripe para la recogida", () => {
   });
 });
 
-describe("detección de Ray-Ban Meta", () => {
-  it("reconoce marca, título y mayúsculas", () => {
-    assert.equal(isRayBanMetaProduct({ brand: "Ray-Ban Meta", model: "Wayfarer" }), true);
-    assert.equal(isRayBanMetaProduct({ title: "RAY BAN META RW4006" }), true);
-    assert.equal(isRayBanMetaProduct({ brand: "Ray-Ban", name: "Meta Headliner" }), true);
-    assert.equal(isRayBanMetaProduct({ brand: "Ray Ban", model: "Meta" }), true);
+describe("detección de gafas inteligentes Meta", () => {
+  it("reconoce Ray-Ban Meta por marca, título y mayúsculas", () => {
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban Meta", model: "Wayfarer" }), true);
+    assert.equal(isMetaSmartGlasses({ title: "RAY BAN META" }), true);
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban", name: "Meta Headliner" }), true);
+    assert.equal(isMetaSmartGlasses({ brand: "Ray Ban", model: "Meta" }), true);
   });
 
-  it("reconoce los códigos de modelo RW4006, RW4008, RW4009 y RW4010", () => {
-    assert.equal(isRayBanMetaProduct({ brand: "Ray-Ban", model: "RW4006" }), true);
-    assert.equal(isRayBanMetaProduct({ sku: "rw-4008" }), true);
-    assert.equal(isRayBanMetaProduct({ title: "Gafas RW 4009" }), true);
-    assert.equal(isRayBanMetaProduct({ model: "RW4010" }), true);
+  it("reconoce Ray-Ban Meta por referencias 0RW401 y RW401", () => {
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban", sku: "0RW4010" }), true);
+    assert.equal(isMetaSmartGlasses({ barcode: "0RW4012345678" }), true);
+    assert.equal(isMetaSmartGlasses({ model: "RW4012" }), true);
+    assert.equal(isMetaSmartGlasses({ title: "Gafas RW 4010" }), true);
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban", model: "RW4006" }), true);
   });
 
-  it("no marca un Ray-Ban clásico ni otro producto", () => {
-    assert.equal(isRayBanMetaProduct({ brand: "Ray-Ban", model: "RB2140", title: "Ray-Ban RB2140" }), false);
-    assert.equal(isRayBanMetaProduct({ brand: "Oakley", model: "Holbrook" }), false);
-    assert.equal(cartIncludesRayBanMeta([{ brand: "Ray-Ban", model: "RB2140" }]), false);
+  it("reconoce Oakley Meta por marca, nombre y referencias 0OW800 y OW800", () => {
+    assert.equal(isMetaSmartGlasses({ brand: "Oakley Meta", model: "HSTN" }), true);
+    assert.equal(isMetaSmartGlasses({ title: "OAKLEY META Vanguard" }), true);
+    assert.equal(isMetaSmartGlasses({ brand: "Oakley", name: "Meta HSTN" }), true);
+    assert.equal(isMetaSmartGlasses({ sku: "0OW8001" }), true);
+    assert.equal(isMetaSmartGlasses({ barcode: "0OW8002001" }), true);
+    assert.equal(isMetaSmartGlasses({ model: "OW8002" }), true);
+  });
+
+  it("no marca un Ray-Ban ni un Oakley normales, sin Meta", () => {
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban", model: "RB2140", title: "Ray-Ban RB2140" }), false);
+    assert.equal(isMetaSmartGlasses({ brand: "Ray-Ban", model: "RB3025", sku: "RB3025" }), false);
+    assert.equal(isMetaSmartGlasses({ brand: "Oakley", model: "Holbrook", title: "Oakley Holbrook" }), false);
+    assert.equal(isMetaSmartGlasses({ brand: "Oakley", model: "Frogskins", sku: "OO9013" }), false);
+    assert.equal(cartIncludesMetaSmartGlasses([{ brand: "Ray-Ban", model: "RB2140" }]), false);
+    assert.equal(cartIncludesMetaSmartGlasses([{ brand: "Oakley", model: "Holbrook" }]), false);
     assert.equal(
-      cartIncludesRayBanMeta([
-        { brand: "Ray-Ban", model: "RB2140" },
-        { brand: "Ray-Ban", model: "RW4006" },
+      cartIncludesMetaSmartGlasses([
+        { brand: "Oakley", model: "Holbrook" },
+        { brand: "Oakley", sku: "0OW8001" },
       ]),
       true,
     );
   });
 });
 
-describe("aviso de Ray-Ban Meta", () => {
-  it("renderiza el aviso con la prohibición y la comprobación antes de abrir la caja", () => {
-    const html = renderToStaticMarkup(createElement(RayBanMetaNotice));
+describe("aviso de gafas inteligentes Meta", () => {
+  it("renderiza el aviso para Ray-Ban Meta y Oakley Meta", () => {
+    const html = renderToStaticMarkup(createElement(MetaSmartGlassesNotice));
     assert.match(html, /role="note"/);
+    assert.match(html, /Gafas inteligentes Meta \(Ray-Ban Meta y Oakley Meta\)/);
     assert.match(html, /No se admiten devoluciones nunca una vez abierta la caja/);
-    assert.match(html, /ni en compra online ni en tienda física/);
-    assert.match(html, /antes de abrir la caja/);
-    assert.match(html, /modelo, calibre y cristales/);
-    assert.match(html, new RegExp(RAYBAN_META_NOTICE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(html, /ni online ni en tienda/);
+    assert.match(html, /modelo, calibre y lentes/);
+    assert.match(html, /antes de desprecintar/);
+    assert.match(html, new RegExp(META_GLASSES_NOTICE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   });
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
-import { RayBanMetaReturnsClause } from "@/components/legal/RayBanMetaReturnsClause";
+import { MetaSmartGlassesReturnsClause } from "@/components/legal/MetaSmartGlassesReturnsClause";
 
 export const metadata: Metadata = {
   title: "Condiciones de compra",
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <LegalPage title="Condiciones de compra">
-      <RayBanMetaReturnsClause />
+      <MetaSmartGlassesReturnsClause />
     </LegalPage>
   );
 }

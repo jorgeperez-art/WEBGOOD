@@ -8,12 +8,12 @@ import {
   preferredFulfillment,
 } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
-import { isRayBanMetaProduct } from "@/lib/tienda/rayban-meta";
+import { isMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { useCart } from "./CartProvider";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
-import { RayBanMetaNotice } from "./RayBanMetaNotice";
+import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
 export function ProductActions({ product, stripeReady }: { product: StoreProduct; stripeReady: boolean }) {
   const { add } = useCart();
@@ -30,7 +30,7 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
     [qty, product.branches],
   );
   const selectedFulfillment = preferredFulfillment(fulfillment, available);
-  const rayBanMeta = isRayBanMetaProduct(product);
+  const metaGlasses = isMetaSmartGlasses(product);
 
   useEffect(() => {
     fetch("/api/tienda/checkout")
@@ -98,7 +98,7 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
         onFulfillment={setFulfillment}
         onPostalCode={setPostalCode}
       />
-      {rayBanMeta && <RayBanMetaNotice />}
+      {metaGlasses && <MetaSmartGlassesNotice />}
       {stripeReady ? (
         <button
           type="button"

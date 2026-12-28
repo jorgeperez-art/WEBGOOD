@@ -9,12 +9,12 @@ import {
   preferredFulfillment,
 } from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
-import { cartIncludesRayBanMeta } from "@/lib/tienda/rayban-meta";
+import { cartIncludesMetaSmartGlasses } from "@/lib/tienda/meta-glasses";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { hydrateCart, useCart } from "./CartProvider";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
-import { RayBanMetaNotice } from "./RayBanMetaNotice";
+import { MetaSmartGlassesNotice } from "./MetaSmartGlassesNotice";
 
 export function CartPageClient() {
   const { lines, setQty, remove, clear } = useCart();
@@ -42,7 +42,7 @@ export function CartPageClient() {
     [items],
   );
   const selectedFulfillment = preferredFulfillment(fulfillment, available);
-  const rayBanMeta = cartIncludesRayBanMeta(items.map((item) => item.product));
+  const metaGlasses = cartIncludesMetaSmartGlasses(items.map((item) => item.product));
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
   const shipping = selectedFulfillment === "shipping_canarias" ? shippingCents : 0;
   const total = subtotal + shipping;
@@ -155,7 +155,7 @@ export function CartPageClient() {
           </div>
         </dl>
         <p className="mt-2 text-xs text-acero">Precio final. Goodview no suma IGIC ni IVA.</p>
-        {rayBanMeta && <RayBanMetaNotice className="mt-4" />}
+        {metaGlasses && <MetaSmartGlassesNotice className="mt-4" />}
         {stripeReady ? (
           <button
             type="button"
