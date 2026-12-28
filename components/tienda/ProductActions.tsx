@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { trackStoreAddToCart, trackStoreInitiateCheckout } from "@/lib/analytics/ads";
-import { CANARIAS_SHIPPING_ONLY } from "@/lib/tienda/checkout-rules";
+import {
+  availableFulfillments,
+  CANARIAS_SHIPPING_ONLY,
+  preferredFulfillment,
+} from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
+import { isRayBanMetaProduct } from "@/lib/tienda/rayban-meta";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { useCart } from "./CartProvider";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
+import { RayBanMetaNotice } from "./RayBanMetaNotice";
 
 export function ProductActions({ product, stripeReady }: { product: StoreProduct; stripeReady: boolean }) {
   const { add } = useCart();
@@ -19,6 +25,12 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
   const [error, setError] = useState<string | null>(null);
   const wa = whatsappUrl(`Hola, me interesa ${product.title} (${formatEuros(product.priceCents)}).`);
   const maxQty = Math.max(1, product.stock);
+  const available = useMemo(
+    () => availableFulfillments([{ qty, branches: product.branches }]),
+    [qty, product.branches],
+  );
+  const selectedFulfillment = preferredFulfillment(fulfillment, available);
+  const rayBanMeta = isRayBanMetaProduct(product);
 
   useEffect(() => {
     fetch("/api/tienda/checkout")
@@ -28,7 +40,7 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
   }, []);
 
   async function buyNow() {
-    if (!shippingReady(fulfillment, postalCode)) {
+    if (!shippingReady(selectedFulfillment, postalCode)) {
       setError(CANARIAS_SHIPPING_ONLY);
       return;
     }
@@ -44,8 +56,8 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          fulfillment,
-          postalCode: fulfillment === "shipping_canarias" ? postalCode : undefined,
+          fulfillment: selectedFulfillment,
+          postalCode: selectedFulfillment === "shipping_canarias" ? postalCode : undefined,
           items: [{ slug: product.slug, qty }],
         }),
       });
@@ -79,12 +91,14 @@ export function ProductActions({ product, stripeReady }: { product: StoreProduct
         />
       </div>
       <FulfillmentFields
-        fulfillment={fulfillment}
+        fulfillment={selectedFulfillment}
+        available={available}
         postalCode={postalCode}
         shippingCents={shippingCents}
         onFulfillment={setFulfillment}
         onPostalCode={setPostalCode}
       />
+      {rayBanMeta && <RayBanMetaNotice />}
       {stripeReady ? (
         <button
           type="button"

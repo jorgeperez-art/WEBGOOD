@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { trackStoreInitiateCheckout } from "@/lib/analytics/ads";
-import { CANARIAS_SHIPPING_ONLY } from "@/lib/tienda/checkout-rules";
+import {
+  availableFulfillments,
+  CANARIAS_SHIPPING_ONLY,
+  preferredFulfillment,
+} from "@/lib/tienda/checkout-rules";
 import { formatEuros } from "@/lib/tienda/money";
+import { cartIncludesRayBanMeta } from "@/lib/tienda/rayban-meta";
 import type { Fulfillment, StoreProduct } from "@/lib/tienda/types";
 import { whatsappUrl } from "@/components/ui/WhatsApp";
 import { hydrateCart, useCart } from "./CartProvider";
 import { FulfillmentFields, shippingReady } from "./FulfillmentFields";
+import { RayBanMetaNotice } from "./RayBanMetaNotice";
 
 export function CartPageClient() {
   const { lines, setQty, remove, clear } = useCart();
@@ -31,13 +37,19 @@ export function CartPageClient() {
   }, []);
 
   const items = useMemo(() => hydrateCart(lines, catalog), [lines, catalog]);
+  const available = useMemo(
+    () => availableFulfillments(items.map((item) => ({ qty: item.qty, branches: item.product.branches }))),
+    [items],
+  );
+  const selectedFulfillment = preferredFulfillment(fulfillment, available);
+  const rayBanMeta = cartIncludesRayBanMeta(items.map((item) => item.product));
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
-  const shipping = fulfillment === "shipping_canarias" ? shippingCents : 0;
+  const shipping = selectedFulfillment === "shipping_canarias" ? shippingCents : 0;
   const total = subtotal + shipping;
   const wa = whatsappUrl("Hola, quiero reservar un pedido de la tienda online de goodview.");
 
   async function pay() {
-    if (!shippingReady(fulfillment, postalCode)) {
+    if (!shippingReady(selectedFulfillment, postalCode)) {
       setError(CANARIAS_SHIPPING_ONLY);
       return;
     }
@@ -53,8 +65,8 @@ export function CartPageClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          fulfillment,
-          postalCode: fulfillment === "shipping_canarias" ? postalCode : undefined,
+          fulfillment: selectedFulfillment,
+          postalCode: selectedFulfillment === "shipping_canarias" ? postalCode : undefined,
           items: items.map((item) => ({ slug: item.slug, qty: item.qty })),
         }),
       });
@@ -120,7 +132,8 @@ export function CartPageClient() {
         <h2 className="text-lg font-light">Entrega</h2>
         <div className="mt-4">
           <FulfillmentFields
-            fulfillment={fulfillment}
+            fulfillment={selectedFulfillment}
+            available={available}
             postalCode={postalCode}
             shippingCents={shippingCents}
             onFulfillment={setFulfillment}
@@ -142,6 +155,7 @@ export function CartPageClient() {
           </div>
         </dl>
         <p className="mt-2 text-xs text-acero">Precio final. Goodview no suma IGIC ni IVA.</p>
+        {rayBanMeta && <RayBanMetaNotice className="mt-4" />}
         {stripeReady ? (
           <button
             type="button"

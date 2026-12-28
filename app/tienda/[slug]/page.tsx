@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { ProductActions } from "@/components/tienda/ProductActions";
 import { ProductGallery } from "@/components/tienda/ProductGallery";
 import { ProductViewTracker } from "@/components/tienda/ProductViewTracker";
+import { RayBanMetaNotice } from "@/components/tienda/RayBanMetaNotice";
 import { getCatalog, getProductBySlug } from "@/lib/tienda/catalog";
 import { metaDescription } from "@/lib/tienda/description";
 import { ProductJsonLd } from "@/lib/tienda/json-ld";
 import { formatEuros, stripeConfigured } from "@/lib/tienda/money";
+import { isRayBanMetaProduct } from "@/lib/tienda/rayban-meta";
 
 export async function generateStaticParams() {
   const products = await getCatalog();
@@ -60,6 +62,7 @@ export default async function Page({ params }: PageProps<"/tienda/[slug]">) {
         <h1 className="mt-2 text-3xl font-extralight tracking-tight md:text-4xl">{product.title}</h1>
         <p className="mt-3 text-2xl text-cobre md:mt-4">{formatEuros(product.priceCents)}</p>
         <p className="mt-1 text-sm text-acero">Precio final. Sin IGIC añadido.</p>
+        {isRayBanMetaProduct(product) && <RayBanMetaNotice className="mt-6" />}
         <p className="mt-6 max-w-prose whitespace-pre-line text-acero">{product.description}</p>
         <dl className="mt-6 space-y-2 text-sm md:mt-8">
           {product.model && (
