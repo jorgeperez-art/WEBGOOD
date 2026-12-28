@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { erpAdmin } from "./erp";
 import { groupCatalog, findBySlug } from "./group";
+import { collectPagedRows } from "./paginate";
 import { isMissingSchemaName } from "./schema-error";
 import type { ProductRow, StoreProduct } from "./types";
 
@@ -51,13 +52,25 @@ async function selectCatalog(
   const db = erpAdmin();
   if (!db) return { rows: [], error: null };
 
-  let query = db.from(table).select(columns);
-  if (table === "products") {
-    query = query.eq("active", true).gt("stock_qty", 0).gt("sale_price", 0);
-  }
-  const result = await query;
+  const result = await collectPagedRows<CatalogRow>(async (from, to) => {
+    const page =
+      table === "products"
+        ? await db
+            .from(table)
+            .select(columns)
+            .eq("active", true)
+            .gt("stock_qty", 0)
+            .gt("sale_price", 0)
+            .order("id")
+            .range(from, to)
+        : await db.from(table).select(columns).order("id").range(from, to);
+    return {
+      data: (page.data ?? null) as CatalogRow[] | null,
+      error: page.error,
+    };
+  });
   if (result.error) return { rows: null, error: result.error.message };
-  return { rows: ((result.data ?? []) as unknown as CatalogRow[]).map(withCatalogDefaults), error: null };
+  return { rows: (result.data ?? []).map(withCatalogDefaults), error: null };
 }
 
 async function fetchRows(): Promise<ProductRow[]> {

@@ -23,11 +23,22 @@ export function groupKey(row: Pick<ProductRow, "barcode" | "sku" | "brand" | "mo
   return `attrs:${norm(row.brand)}|${norm(row.model)}|${norm(row.color)}|${norm(row.size)}`;
 }
 
-function imagesOf(row: ProductRow): string[] {
-  const fromArray = (row.image_urls ?? []).filter((url) => typeof url === "string" && url.trim());
+function photoUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** URLs de foto válidas: no vacías y sin solo espacios. */
+export function imagesOf(row: Pick<ProductRow, "image_url" | "image_urls">): string[] {
+  const fromArray = (row.image_urls ?? []).map(photoUrl).filter((url): url is string => Boolean(url));
   if (fromArray.length) return fromArray;
-  if (row.image_url?.trim()) return [row.image_url.trim()];
-  return [];
+  const single = photoUrl(row.image_url);
+  return single ? [single] : [];
+}
+
+export function hasCatalogPhoto(row: Pick<ProductRow, "image_url" | "image_urls">): boolean {
+  return imagesOf(row).length > 0;
 }
 
 function webDescriptionOf(rows: ProductRow[]): string | null {
@@ -77,6 +88,8 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
     if (stock <= 0 || priceCents <= 0) continue;
 
     const images = [...new Set(list.flatMap(imagesOf))];
+    // Sin foto en ninguna fila visible del grupo, la ficha no se publica.
+    if (images.length === 0) continue;
     const branchQty = new Map<BranchSlug, number>();
     for (const row of list) {
       const meta = branchMeta(row.branch_id);
@@ -118,7 +131,7 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
       priceCents,
       stock,
       images,
-      cover: images[0] ?? primary.image_url,
+      cover: images[0] ?? null,
       branches,
       sku: primary.sku,
       barcode: primary.barcode,
