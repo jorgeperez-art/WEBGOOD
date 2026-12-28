@@ -47,9 +47,10 @@ describe("visibilidad de la tienda", () => {
     assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "cristal", web_visible: true })), false);
   });
 
-  it("oculta monturas salvo web_visible true", () => {
-    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura" })), false);
+  it("publica monturas con stock y precio", () => {
+    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura" })), true);
     assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura", web_visible: true })), true);
+    assert.equal(isWebVisible(row({ id: "1", branch_id: "a", category: "montura", web_visible: false })), false);
   });
 
   it("web_visible false oculta una gafa de sol", () => {
@@ -100,6 +101,7 @@ describe("visibilidad de la tienda", () => {
     assert.equal(catalogKind({ category: "lentilla_color", isContactLens: false }), "lentillas");
     assert.equal(catalogKind({ category: "solucion", isContactLens: false }), "lentillas");
     assert.equal(catalogKind({ category: "sol", isContactLens: false }), "sol");
+    assert.equal(catalogKind({ category: "montura", isContactLens: false }), "montura");
     assert.equal(catalogKind({ category: "cristal", isContactLens: false }), "otros");
   });
 });
@@ -119,6 +121,61 @@ describe("fotos del catálogo", () => {
   it("no publica un producto sin foto", () => {
     const products = groupCatalog([
       row({ id: "1", branch_id: "11111111-1111-4111-8111-111111111111", sku: "RB2140" }),
+    ]);
+    assert.equal(products.length, 0);
+  });
+
+  it("publica una montura solo cuando el grupo tiene foto válida", () => {
+    const withoutPhoto = groupCatalog([
+      row({
+        id: "1",
+        branch_id: "11111111-1111-4111-8111-111111111111",
+        sku: "GV-M1",
+        category: "montura",
+        brand: "Etnia Barcelona",
+        model: "Brutal",
+      }),
+    ]);
+    assert.equal(withoutPhoto.length, 0);
+
+    const blankPhoto = groupCatalog([
+      row({
+        id: "2",
+        branch_id: "11111111-1111-4111-8111-111111111111",
+        sku: "GV-M1",
+        category: "montura",
+        image_url: "  ",
+        image_urls: ["", "   "],
+      }),
+    ]);
+    assert.equal(blankPhoto.length, 0);
+
+    const withPhoto = groupCatalog([
+      row({
+        id: "3",
+        branch_id: "11111111-1111-4111-8111-111111111111",
+        sku: "GV-M1",
+        category: "montura",
+        brand: "Etnia Barcelona",
+        model: "Brutal",
+        image_url: PHOTO,
+      }),
+    ]);
+    assert.equal(withPhoto.length, 1);
+    assert.equal(withPhoto[0].category, "montura");
+    assert.equal(withPhoto[0].cover, PHOTO);
+  });
+
+  it("nunca publica cristal aunque tenga foto y web_visible true", () => {
+    const products = groupCatalog([
+      row({
+        id: "1",
+        branch_id: "11111111-1111-4111-8111-111111111111",
+        sku: "LENTE-1",
+        category: "cristal",
+        web_visible: true,
+        image_url: PHOTO,
+      }),
     ]);
     assert.equal(products.length, 0);
   });
