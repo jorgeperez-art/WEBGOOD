@@ -28,6 +28,8 @@ export type ProductRow = {
   image_urls: string[] | null;
   branch_id: string;
   web_visible: boolean | null;
+  /** Descripción SEO/GEO. Puede faltar si la migración aún no está aplicada. */
+  web_description?: string | null;
   active: boolean | null;
   lens_sphere: number | string | null;
   lens_cylinder: number | string | null;
@@ -54,6 +56,9 @@ export type StoreProduct = {
   size: string | null;
   category: string | null;
   isContactLens: boolean;
+  /** Texto de `web_description` del ERP, o null si aún no hay. */
+  webDescription: string | null;
+  /** Descripción pública: `web_description` o fallback factual. */
   description: string;
   priceCents: number;
   stock: number;

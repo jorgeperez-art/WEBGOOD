@@ -1,4 +1,5 @@
 import { BRANCHES, type BranchSlug, type ProductRow, type StoreProduct } from "./types";
+import { productDescription } from "./description";
 import { eurosToCents } from "./money";
 import { productSlugBase, productTitle } from "./slug";
 import { isWebVisible } from "./visibility";
@@ -24,9 +25,17 @@ export function groupKey(row: Pick<ProductRow, "barcode" | "sku" | "brand" | "mo
 
 function imagesOf(row: ProductRow): string[] {
   const fromArray = (row.image_urls ?? []).filter((url) => typeof url === "string" && url.trim());
-  if (fromArray.length) return fromArray.slice(0, 3);
+  if (fromArray.length) return fromArray;
   if (row.image_url?.trim()) return [row.image_url.trim()];
   return [];
+}
+
+function webDescriptionOf(rows: ProductRow[]): string | null {
+  for (const row of rows) {
+    const text = row.web_description?.trim();
+    if (text) return text;
+  }
+  return null;
 }
 
 function lensOf(row: ProductRow): StoreProduct["lens"] {
@@ -67,7 +76,7 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
     const priceCents = prices.length ? Math.min(...prices) : 0;
     if (stock <= 0 || priceCents <= 0) continue;
 
-    const images = [...new Set(list.flatMap(imagesOf))].slice(0, 3);
+    const images = [...new Set(list.flatMap(imagesOf))];
     const branchQty = new Map<BranchSlug, number>();
     for (const row of list) {
       const meta = branchMeta(row.branch_id);
@@ -80,6 +89,13 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
     if (seen > 0) slug = `${slug}-${seen + 1}`;
 
     const title = productTitle(primary);
+    const branches = BRANCHES.map((branch) => ({
+      slug: branch.slug,
+      name: branch.name,
+      qty: branchQty.get(branch.slug) ?? 0,
+      pickup: branch.pickup,
+    }));
+    const webDescription = webDescriptionOf(list);
     products.push({
       slug,
       groupKey: key,
@@ -90,19 +106,20 @@ export function groupCatalog(rows: ProductRow[]): StoreProduct[] {
       size: primary.size,
       category: primary.category,
       isContactLens: primary.is_contact_lens === true,
-      description: [title, primary.material, primary.category === "sol" ? "Gafas de sol" : null]
-        .filter(Boolean)
-        .join(". "),
+      webDescription,
+      description: productDescription({
+        title,
+        brand: primary.brand,
+        model: primary.model,
+        webDescription,
+        branches,
+        stock,
+      }),
       priceCents,
       stock,
       images,
       cover: images[0] ?? primary.image_url,
-      branches: BRANCHES.map((branch) => ({
-        slug: branch.slug,
-        name: branch.name,
-        qty: branchQty.get(branch.slug) ?? 0,
-        pickup: branch.pickup,
-      })),
+      branches,
       sku: primary.sku,
       barcode: primary.barcode,
       lens: lensOf(primary),

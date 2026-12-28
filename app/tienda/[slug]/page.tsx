@@ -4,6 +4,7 @@ import { ProductActions } from "@/components/tienda/ProductActions";
 import { ProductGallery } from "@/components/tienda/ProductGallery";
 import { ProductViewTracker } from "@/components/tienda/ProductViewTracker";
 import { getCatalog, getProductBySlug } from "@/lib/tienda/catalog";
+import { metaDescription } from "@/lib/tienda/description";
 import { ProductJsonLd } from "@/lib/tienda/json-ld";
 import { formatEuros, stripeConfigured } from "@/lib/tienda/money";
 
@@ -19,15 +20,22 @@ export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">):
   const product = await getProductBySlug(slug);
   if (!product) return {};
   const image = product.cover ?? undefined;
+  const description = metaDescription(product.description);
   return {
     title: product.title,
-    description: `${product.title}. ${formatEuros(product.priceCents)}. Precio final en goodview.`,
+    description,
     alternates: { canonical: `/tienda/${product.slug}` },
     openGraph: {
       title: product.title,
-      description: `${formatEuros(product.priceCents)} · Precio final`,
+      description,
       url: `/tienda/${product.slug}`,
       images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title: product.title,
+      description,
+      images: image ? [image] : undefined,
     },
   };
 }
@@ -52,6 +60,7 @@ export default async function Page({ params }: PageProps<"/tienda/[slug]">) {
         <h1 className="mt-2 text-3xl font-extralight tracking-tight md:text-4xl">{product.title}</h1>
         <p className="mt-3 text-2xl text-cobre md:mt-4">{formatEuros(product.priceCents)}</p>
         <p className="mt-1 text-sm text-acero">Precio final. Sin IGIC añadido.</p>
+        <p className="mt-6 max-w-prose whitespace-pre-line text-acero">{product.description}</p>
         <dl className="mt-6 space-y-2 text-sm md:mt-8">
           {product.model && (
             <div className="flex gap-3">
