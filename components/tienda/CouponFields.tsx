@@ -151,12 +151,12 @@ export function CouponFields({
         Código promocional
       </label>
       {showApplied && applied ? (
-        <div className="mt-2 flex items-center justify-between gap-3 rounded-full border border-linea bg-niebla px-4 py-2 text-sm">
-          <span>
-            {applied.code}
-            <span className="ml-2 text-acero">−{formatEuros(discountCents)}</span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-foto-sm border border-linea bg-niebla px-4 py-2 text-sm">
+          <span className="min-w-0">
+            <span className="block truncate">{applied.code}</span>
+            <span className="text-acero">−{formatEuros(discountCents)}</span>
           </span>
-          <button type="button" onClick={remove} className="text-xs uppercase tracking-[0.12em] text-acero hover:text-cobre">
+          <button type="button" onClick={remove} className="shrink-0 text-xs uppercase tracking-[0.12em] text-acero hover:text-cobre">
             Quitar
           </button>
         </div>
