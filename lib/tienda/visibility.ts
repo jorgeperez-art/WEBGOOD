@@ -1,6 +1,7 @@
 import type { ProductRow } from "./types";
 
-const AUTO_CATEGORIES = new Set(["sol", "lentilla", "liquido"]);
+const AUTO_CATEGORIES = new Set(["sol", "lentilla", "liquido", "lentilla_color", "solucion"]);
+const LENTILLAS_CATEGORIES = new Set(["lentilla", "liquido", "lentilla_color", "solucion"]);
 
 /**
  * Qué filas de inventario salen en la tienda.
@@ -24,6 +25,6 @@ export function isWebVisible(row: Pick<
 
 export function catalogKind(product: { category: string | null; isContactLens: boolean }): "sol" | "lentillas" | "otros" {
   if (product.category === "sol") return "sol";
-  if (product.category === "lentilla" || product.category === "liquido" || product.isContactLens) return "lentillas";
+  if ((product.category && LENTILLAS_CATEGORIES.has(product.category)) || product.isContactLens) return "lentillas";
   return "otros";
 }

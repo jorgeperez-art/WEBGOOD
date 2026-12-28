@@ -67,7 +67,8 @@ Antes de producción, aplica en el **Supabase del ERP** (`wtcpsfrhhhcwidnhebda`)
 
 1. `supabase/migrations/0003_tienda_web_up.sql`
 2. `supabase/migrations/0004_web_description_up.sql` (columna `web_description` y vista `web_catalog_products`)
-3. Para revertir: `0004_web_description_down.sql` y después `0003_tienda_web_down.sql`
+3. `supabase/migrations/0005_tienda_categorias_up.sql` (auto-publica `lentilla_color` y `solucion`)
+4. Para revertir: `0005_tienda_categorias_down.sql`, después `0004_web_description_down.sql` y `0003_tienda_web_down.sql`
 
 Si `web_description` aún no existe, la tienda sigue funcionando: lee el catálogo sin esa columna y muestra un texto factual con marca, modelo y disponibilidad.
 
@@ -75,9 +76,13 @@ Variables nuevas: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CANARIAS_SHIPPI
 Webhook de Stripe: `https://goodview.es/api/tienda/webhook`, evento `checkout.session.completed`.
 Sin `STRIPE_SECRET_KEY` la web no se rompe: el pago muestra reserva por WhatsApp.
 
-Publica solo stock activo con precio, de sol y lentillas/líquidos. Monturas y accesorios
+Publica solo stock activo con precio, de sol, lentillas, lentillas de color, líquidos y
+soluciones (`sol`, `lentilla`, `lentilla_color`, `liquido`, `solucion`). Monturas y accesorios
 salen si `products.web_visible = true`. `web_visible = false` oculta cualquier ficha.
 Nunca se publican lentes oftálmicas (`category = cristal`).
+Ningún producto sale en el catálogo, las páginas de marca ni la ficha si el grupo no tiene
+al menos una foto (URL no vacía en `image_url` o `image_urls`). Si una sucursal del grupo
+tiene foto, la ficha se publica con el stock combinado de las filas visibles.
 
 ## Estado
 
