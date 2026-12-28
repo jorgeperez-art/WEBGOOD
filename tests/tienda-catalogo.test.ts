@@ -219,6 +219,8 @@ describe("agrupación multi-almacén", () => {
       }),
     ]);
     assert.equal(products.length, 1);
+    assert.equal(products[0].id, "2");
+    assert.deepEqual([...products[0].ids].sort(), ["1", "2"]);
     assert.equal(products[0].stock, 3);
     assert.equal(products[0].branches.find((b) => b.slug === "puerto-de-la-cruz")?.qty, 1);
     assert.equal(products[0].branches.find((b) => b.slug === "arona")?.qty, 2);

@@ -47,6 +47,10 @@ export type BranchStock = {
 };
 
 export type StoreProduct = {
+  /** Id de la fila principal del grupo en el ERP. */
+  id: string;
+  /** Ids de todas las filas visibles del grupo (varios almacenes). */
+  ids: string[];
   slug: string;
   groupKey: string;
   title: string;

@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { formatEuros } from "@/lib/tienda/money";
 import type { StoreProduct } from "@/lib/tienda/types";
 import { hydrateCart, useCart } from "./CartProvider";
+import { CouponFields, type AppliedCoupon } from "./CouponFields";
 
 export function CartDrawer() {
   const { lines, open, setOpen, setQty, remove } = useCart();
   const [catalog, setCatalog] = useState<StoreProduct[]>([]);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -30,6 +32,8 @@ export function CartDrawer() {
   if (!open) return null;
   const items = hydrateCart(lines, catalog);
   const subtotal = items.reduce((sum, item) => sum + item.product.priceCents * item.qty, 0);
+  const discountCents = coupon ? Math.round(coupon.discountAmount * 100) : 0;
+  const total = Math.max(0, subtotal - discountCents);
 
   return (
     <div className="fixed inset-0 z-50">
@@ -90,10 +94,23 @@ export function CartDrawer() {
           )}
         </div>
         <div className="border-t border-linea px-5 py-4">
-          <p className="flex justify-between text-sm">
-            <span>Total</span>
-            <span>{formatEuros(subtotal)}</span>
-          </p>
+          {items.length > 0 && <CouponFields items={items} shippingCents={0} onQuote={setCoupon} />}
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt>Subtotal</dt>
+              <dd>{formatEuros(subtotal)}</dd>
+            </div>
+            {coupon && discountCents > 0 && (
+              <div className="flex justify-between text-cobre">
+                <dt>Descuento ({coupon.code})</dt>
+                <dd>−{formatEuros(discountCents)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between font-medium">
+              <dt>Total</dt>
+              <dd>{formatEuros(total)}</dd>
+            </div>
+          </dl>
           <p className="mt-1 text-xs text-acero">Precio final. Sin IGIC añadido.</p>
           <Link
             href="/tienda/carrito"

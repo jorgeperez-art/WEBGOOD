@@ -8,6 +8,8 @@ import type { StoreProduct } from "../lib/tienda/types";
 
 function product(partial: Partial<StoreProduct> = {}): StoreProduct {
   return {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
     slug: "ray-ban-rb2140",
     groupKey: "sku:RB2140",
     title: "Ray-Ban RB2140 · 901 · 52",
