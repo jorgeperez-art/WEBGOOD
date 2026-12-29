@@ -1,12 +1,28 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
+  CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES,
   checkoutWebhookAction,
   consolidateCartLines,
   isCanariasPostalCode,
   orderViewStatus,
   shippingPostalError,
 } from "../lib/tienda/checkout-rules";
+
+describe("métodos de pago de Stripe Checkout", () => {
+  it("permite solo tarjeta, Revolut Pay y Klarna", () => {
+    assert.deepEqual([...CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES], ["card", "revolut_pay", "klarna"]);
+  });
+
+  it("pasa esos métodos al crear la sesión de Checkout", () => {
+    const source = readFileSync(fileURLToPath(new URL("../lib/tienda/checkout.ts", import.meta.url)), "utf8");
+    assert.match(source, /allowed_payment_method_types:\s*\[\.\.\.CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES\]/);
+    assert.doesNotMatch(source, /(?<!allowed_)payment_method_types:/);
+    assert.doesNotMatch(source, /amazon_pay|"link"/);
+  });
+});
 
 describe("líneas repetidas del checkout", () => {
   it("suma las cantidades del mismo slug", () => {
