@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getCatalogFresh } from "./catalog";
 import {
+  CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES,
   checkoutStripeMetadata,
   consolidateCartLines,
   pickupFulfillmentError,
@@ -189,6 +190,7 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
       mode: "payment",
       locale: "es",
       currency: "eur",
+      allowed_payment_method_types: [...CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES],
       success_url: `${origin}/tienda/pedido/exito?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/tienda/pedido/cancelado`,
       client_reference_id: order.id,

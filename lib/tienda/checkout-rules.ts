@@ -2,6 +2,15 @@ import type { Fulfillment } from "./types";
 
 export const CANARIAS_POSTAL_CODE = /^(35|38)\d{3}$/;
 
+/**
+ * Métodos de pago de Stripe Checkout.
+ * `card` incluye Apple Pay y Google Pay. El resto de métodos dinámicos
+ * (Amazon Pay, Link, etc.) queda fuera.
+ * En stripe-node 23 / API Endive el parámetro de creación es
+ * `allowed_payment_method_types`; `payment_method_types` ya no se acepta.
+ */
+export const CHECKOUT_ALLOWED_PAYMENT_METHOD_TYPES = ["card", "revolut_pay", "klarna"] as const;
+
 export const CANARIAS_SHIPPING_ONLY =
   "Los envíos online son solo a Canarias. Indica un código postal de Las Palmas (35xxx) o Santa Cruz de Tenerife (38xxx).";
 
